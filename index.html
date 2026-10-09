@@ -556,7 +556,7 @@
     </div>
   </div>
 
-  <!-- MODAL: EDITAR / CREAR INTEGRANTE (100% OPERATIVO) -->
+  <!-- MODAL: EDITAR / CREAR INTEGRANTE (CON MANEJO INTELIGENTE DE VISITANTES) -->
   <div id="modal-edit-member" class="modal-overlay hidden">
     <div class="modal-sheet" style="max-width: 460px;">
       <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e293b; padding-bottom: 8px; margin-bottom: 8px;">
@@ -568,33 +568,29 @@
 
       <div style="display: flex; flex-direction: column; gap: 8px; font-size: 11px;">
         <div>
-          <label style="color: #94a3b8; display: block; margin-bottom: 2px;">Nombre Completo Oficial</label>
+          <label style="color: #94a3b8; display: block; margin-bottom: 2px;">Nombre Completo</label>
           <input type="text" id="form-member-name" placeholder="Ej: Oscar Enrique Arteaga Mendez" style="width: 100%; padding: 6px 8px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #fff; outline: none;">
         </div>
         <div>
           <label style="color: #94a3b8; display: block; margin-bottom: 2px;">Nombre Corto (WhatsApp)</label>
           <input type="text" id="form-member-shortname" placeholder="Ej: Oscar Arteaga" style="width: 100%; padding: 6px 8px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #a5b4fc; font-weight: 700; outline: none;">
         </div>
+        
+        <!-- Rol Congregación y Grupo -->
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
           <div>
-            <label style="color: #94a3b8; display: block; margin-bottom: 2px;">Hogar / Familia</label>
-            <select id="form-member-hogar" style="width: 100%; padding: 6px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #fff; outline: none;"></select>
-          </div>
-          <div>
-            <label style="color: #94a3b8; display: block; margin-bottom: 2px;">Rol Familiar</label>
-            <select id="form-member-familyrole" style="width: 100%; padding: 6px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #fff; outline: none;">
-              <option value="Padre">Padre / Cabeza</option>
-              <option value="Esposo">Esposo</option>
-              <option value="Madre">Madre</option>
-              <option value="Esposa">Esposa</option>
-              <option value="Hijo">Hijo</option>
-              <option value="Hija">Hija</option>
-              <option value="Soltero/a">Soltero/a</option>
-              <option value="Otro">Otro</option>
+            <label style="color: #94a3b8; display: block; margin-bottom: 2px;">Rol Congregación</label>
+            <select id="form-member-role" onchange="window.onFormRoleChange(this.value)" style="width: 100%; padding: 6px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #fff; outline: none;">
+              <option value="PUB">Publicador (PUB)</option>
+              <option value="PR">Precursor (PR)</option>
+              <option value="ANC">Anciano (ANC)</option>
+              <option value="ANC, PR">Anciano y Precursor (ANC, PR)</option>
+              <option value="SM">Siervo Ministerial (SM)</option>
+              <option value="PNB">Pub. No Bautizado (PNB)</option>
+              <option value="Menor">Menor</option>
+              <option value="Visitante">Visitante</option>
             </select>
           </div>
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
           <div>
             <label style="color: #94a3b8; display: block; margin-bottom: 2px;">Grupo de Servicio</label>
             <select id="form-member-group" style="width: 100%; padding: 6px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #fff; outline: none;">
@@ -607,20 +603,33 @@
               <option value="Menor">Menor</option>
             </select>
           </div>
+        </div>
+
+        <!-- Familia / Hogar (Dinámico según sea Publicador o Visitante) -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
           <div>
-            <label style="color: #94a3b8; display: block; margin-bottom: 2px;">Rol Congregación</label>
-            <select id="form-member-role" style="width: 100%; padding: 6px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #fff; outline: none;">
-              <option value="PUB">Publicador (PUB)</option>
-              <option value="PR">Precursor (PR)</option>
-              <option value="ANC">Anciano (ANC)</option>
-              <option value="ANC, PR">Anciano y Precursor (ANC, PR)</option>
-              <option value="SM">Siervo Ministerial (SM)</option>
-              <option value="PNB">Pub. No Bautizado (PNB)</option>
-              <option value="Menor">Menor</option>
+            <label style="color: #94a3b8; display: block; margin-bottom: 2px;" id="label-member-hogar">Hogar / Familia</label>
+            <!-- Selector para Familias Oficiales de Publicadores -->
+            <select id="form-member-hogar" style="width: 100%; padding: 6px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #fff; outline: none;"></select>
+            <!-- Campo libre que se activa solo cuando es Visitante -->
+            <input type="text" id="form-member-hogar-free" placeholder="Apellido propio (opcional)..." style="display: none; width: 100%; padding: 6px 8px; background-color: #020617; border: 1px solid #0f766e; border-radius: 8px; color: #5eead4; outline: none;">
+          </div>
+          <div>
+            <label style="color: #94a3b8; display: block; margin-bottom: 2px;">Rol Familiar</label>
+            <select id="form-member-familyrole" style="width: 100%; padding: 6px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #fff; outline: none;">
+              <option value="Padre">Padre / Cabeza</option>
+              <option value="Esposo">Esposo</option>
+              <option value="Madre">Madre</option>
+              <option value="Esposa">Esposa</option>
+              <option value="Hijo">Hijo</option>
+              <option value="Hija">Hija</option>
+              <option value="Soltero/a">Soltero/a</option>
               <option value="Visitante">Visitante</option>
+              <option value="Otro" selected>Otro</option>
             </select>
           </div>
         </div>
+
         <div>
           <label style="color: #94a3b8; display: block; margin-bottom: 2px;">Alias Zoom Habitual</label>
           <input type="text" id="form-member-aliaszoom" placeholder="Ej: Familia Arteaga..." style="width: 100%; padding: 6px 8px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #fff; outline: none;">
@@ -1696,7 +1705,31 @@
       });
     };
 
-    // APERTURA Y EDICIÓN DE MIEMBRO 100% BLINDADA
+    // ALTERNANCIA INTELIGENTE DE CAMPOS SEGÚN SEA PUBLICADOR O VISITANTE
+    window.onFormRoleChange = function(roleVal) {
+      const isVis = roleVal === "Visitante";
+      const hogarSel = document.getElementById("form-member-hogar");
+      const hogarFree = document.getElementById("form-member-hogar-free");
+      const groupSel = document.getElementById("form-member-group");
+      const famRoleSel = document.getElementById("form-member-familyrole");
+      const labelHogar = document.getElementById("label-member-hogar");
+
+      if (isVis) {
+        if (hogarSel) hogarSel.style.display = "none";
+        if (hogarFree) hogarFree.style.display = "block";
+        if (labelHogar) labelHogar.innerText = "Familia / Apellido (Opcional)";
+        if (groupSel) groupSel.value = "Visitante";
+        if (famRoleSel) famRoleSel.value = "Visitante";
+      } else {
+        if (hogarSel) hogarSel.style.display = "block";
+        if (hogarFree) hogarFree.style.display = "none";
+        if (labelHogar) labelHogar.innerText = "Hogar / Familia Oficial";
+        if (groupSel && groupSel.value === "Visitante") groupSel.value = "Grupo 1";
+        if (famRoleSel && famRoleSel.value === "Visitante") famRoleSel.value = "Otro";
+      }
+    };
+
+    // APERTURA Y EDICIÓN DE MIEMBRO 100% OPERATIVA
     window.editMemberModal = function(id) {
       closeModal('modal-seat');
       populateHogarDropdown();
@@ -1709,10 +1742,8 @@
         document.getElementById("form-member-id").value = m.id;
         document.getElementById("form-member-name").value = m.name;
         document.getElementById("form-member-shortname").value = m.shortName || "";
-        document.getElementById("form-member-hogar").value = m.hogarId || (hogares[0]?.id || "");
-        document.getElementById("form-member-familyrole").value = m.familyRole || "Otro";
-        document.getElementById("form-member-group").value = m.group || "Grupo 1";
         
+        // Configurar selector de rol
         const roleSel = document.getElementById("form-member-role");
         if (roleSel) {
           let found = false;
@@ -1731,7 +1762,20 @@
             roleSel.value = m.role;
           }
         }
-        
+
+        // Ejecutar alternancia de campos según el rol
+        window.onFormRoleChange(m.role);
+
+        if (m.role === "Visitante") {
+          const hogarFree = document.getElementById("form-member-hogar-free");
+          if (hogarFree) hogarFree.value = m.family !== "Visitante" ? m.family : "";
+        } else {
+          const hogarSel = document.getElementById("form-member-hogar");
+          if (hogarSel) hogarSel.value = m.hogarId || (hogares[0]?.id || "");
+        }
+
+        document.getElementById("form-member-familyrole").value = m.familyRole || (m.role === "Visitante" ? "Visitante" : "Otro");
+        document.getElementById("form-member-group").value = m.group || (m.role === "Visitante" ? "Visitante" : "Grupo 1");
         document.getElementById("form-member-aliaszoom").value = m.aliasZoom || "";
         if (deleteBtn) deleteBtn.style.display = "block";
       } else {
@@ -1739,10 +1783,11 @@
         document.getElementById("form-member-id").value = "";
         document.getElementById("form-member-name").value = "";
         document.getElementById("form-member-shortname").value = "";
+        document.getElementById("form-member-role").value = "PUB";
+        window.onFormRoleChange("PUB");
         document.getElementById("form-member-hogar").value = hogares[0]?.id || "";
         document.getElementById("form-member-familyrole").value = "Otro";
         document.getElementById("form-member-group").value = "Grupo 1";
-        document.getElementById("form-member-role").value = "PUB";
         document.getElementById("form-member-aliaszoom").value = "";
         if (deleteBtn) deleteBtn.style.display = "none";
       }
@@ -1912,7 +1957,7 @@
             ${hasFamily ? `
               <div style="display: flex; gap: 2px; background-color: #0f172a; padding: 2px; border-radius: 6px; border: 1px solid #14b8a6;">
                 <button onclick="seatWholeFamilyDirectional('${a.id}', '${a.hogarId}', '${selectedSeatId}', '${selectedSeatType}', 'left')" class="btn btn-teal" style="padding: 2px 4px; font-size: 8.5px;">⬅️ Fam (${unseatedFamily.length + 1})</button>
-                <button onclick="seatWholeFamilyDirectional('${a.id}', '${a.hogarId}', '${selectedSeatId}', '${selectedSeatType}', 'right')" class="btn btn-teal" style="padding: 2px 4px; font-size: 8.5px;">Fam (Der) ➡</button>
+                <button onclick="seatWholeFamilyDirectional('${a.id}', '${a.hogarId}', '${selectedSeatId}', '${selectedSeatType}', 'right')" class="btn btn-teal" style="padding: 2px 4px; font-size: 8.5px;">Fam (Der) ➡️</button>
               </div>
             ` : ''}
             
@@ -2035,24 +2080,36 @@
       }
     };
 
-    // GUARDAR MIEMBRO CON SINCRONIZACIÓN EN NUBE
+    // GUARDAR MIEMBRO CON SOPORTE AUTOMÁTICO DE VISITANTES
     window.saveMemberForm = function() {
       const id = document.getElementById("form-member-id").value;
       const name = document.getElementById("form-member-name").value.trim();
       let shortName = document.getElementById("form-member-shortname").value.trim();
-      const hogarId = document.getElementById("form-member-hogar").value;
-      const familyRole = document.getElementById("form-member-familyrole").value;
-      const group = document.getElementById("form-member-group").value;
       const role = document.getElementById("form-member-role").value;
-      const aliasZoom = document.getElementById("form-member-aliaszoom").value.trim();
-
+      const isVis = role === "Visitante";
+      
       if (!name) return alert("Por favor ingresa el nombre.");
-      const hogarObj = hogares.find(h => h.id === hogarId);
-      const familyName = hogarObj ? hogarObj.name : "General";
+
+      let hogarId, familyName;
+      if (isVis) {
+        const freeText = document.getElementById("form-member-hogar-free")?.value.trim() || "";
+        const parts = name.split(/\s+/);
+        familyName = freeText || (parts.length > 1 ? parts[1] : "Visitante");
+        hogarId = "H_VIS_" + familyName.toUpperCase().replace(/\s+/g, "_");
+      } else {
+        const hogarIdVal = document.getElementById("form-member-hogar")?.value;
+        const hogarObj = hogares.find(h => h.id === hogarIdVal);
+        familyName = hogarObj ? hogarObj.name : "General";
+        hogarId = hogarIdVal || "H001";
+      }
+
+      const familyRole = document.getElementById("form-member-familyrole").value;
+      const group = isVis ? "Visitante" : document.getElementById("form-member-group").value;
+      const aliasZoom = document.getElementById("form-member-aliaszoom").value.trim();
 
       if (!shortName) {
         const parts = name.split(/\s+/);
-        shortName = `${parts[0]} ${familyName.split(/\s+/)[0]}`;
+        shortName = parts.length > 1 ? `${parts[0]} ${familyName.split(/\s+/)[0]}` : parts[0];
       }
 
       const mObj = {
@@ -2067,7 +2124,7 @@
       Storage.saveMasterDirectory();
       closeModal("modal-edit-member");
       refreshUI();
-      showToast(`Hermano ${shortName} guardado.`);
+      showToast(`${isVis ? 'Visitante' : 'Hermano'} ${shortName} guardado.`);
     };
 
     window.deleteMemberFromForm = function() {
