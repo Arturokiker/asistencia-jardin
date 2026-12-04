@@ -5,20 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Control de Asistencia - Congregación Jardín</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background-color: #020617; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; overflow-x: hidden; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #020617; color: #f8fafc; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; overflow-x: hidden; }
     
     /* REGLA CRÍTICA DE VISIBILIDAD */
     .hidden { display: none !important; }
 
+    /* Controles exclusivos de Modo Editor de Sillas */
+    .design-only-ctrl { display: none !important; }
+    body.design-mode-active .design-only-ctrl { display: inline-flex !important; }
+
     /* Encabezado Responsivo */
-    header { background-color: #0f172a; border-bottom: 1px solid #1e293b; position: sticky; top: 0; z-index: 40; padding: 8px 12px; }
-    .header-container { max-width: 1600px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
-    .header-top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    header { background-color: #0f172a; border-bottom: 1px solid #1e293b; position: sticky; top: 0; z-index: 40; padding: 6px 10px; }
+    .header-container { max-width: 1600px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+    .header-top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
     
-    /* Botones y Badges */
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 6px 10px; font-size: 11px; font-weight: 700; border-radius: 8px; cursor: pointer; border: 1px solid transparent; transition: all 0.15s; user-select: none; }
-    .btn:active { transform: scale(0.96); }
+    /* Botones y Badges táctiles */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding: 7px 11px; font-size: 11.5px; font-weight: 700; border-radius: 9px; cursor: pointer; border: 1px solid transparent; transition: transform 0.12s, background-color 0.12s, border-color 0.12s; user-select: none; touch-action: manipulation; }
+    .btn:active { transform: scale(0.95); }
     .btn-indigo { background-color: #4f46e5; color: #ffffff; }
     .btn-emerald { background-color: #059669; color: #ffffff; }
     .btn-rose { background-color: #881337; color: #fecdd3; border-color: #9f1239; }
@@ -26,33 +30,110 @@
     .btn-amber-active { background-color: #d97706 !important; color: #ffffff !important; border-color: #f59e0b !important; }
     .btn-dark { background-color: #1e293b; color: #cbd5e1; border-color: #334155; }
     .btn-teal { background-color: #0f766e; color: #ccfbf1; border-color: #14b8a6; }
+    .btn-sky { background-color: #0369a1; color: #e0f2fe; border-color: #0284c7; }
     
     /* Barra Escritorio (>= 900px) */
     .desktop-nav-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .mobile-header-actions { display: none; gap: 4px; }
+    .mobile-header-actions { display: none; gap: 5px; align-items: center; }
+    .meeting-meta-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .mobile-meta-toggle { display: none; }
     
     @media (max-width: 899px) {
       .desktop-nav-bar { display: none; }
       .mobile-header-actions { display: flex; }
+      .mobile-meta-toggle { display: inline-flex; }
+      .meeting-meta-controls { display: none; width: 100%; padding-top: 4px; border-top: 1px solid #1e293b; }
+      .meeting-meta-controls.open { display: flex; }
+      body { padding-bottom: 64px; }
     }
 
     /* Métricas Globales */
-    .metrics-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; background-color: #020617; padding: 4px 10px; border-radius: 10px; border: 1px solid #1e293b; font-size: 10px; overflow-x: auto; }
+    .metrics-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; background-color: #020617; padding: 4px 8px; border-radius: 10px; border: 1px solid #1e293b; font-size: 10px; overflow-x: auto; }
     .metric-item { text-align: center; padding: 0 4px; white-space: nowrap; }
-    .metric-val { font-size: 13px; font-weight: 900; display: block; }
-    .metric-sep { width: 1px; height: 18px; background-color: #1e293b; }
+    .metric-val { font-size: 13px; font-weight: 900; display: block; line-height: 1.1; }
+    .metric-sep { width: 1px; height: 18px; background-color: #1e293b; flex-shrink: 0; }
 
-    /* Barra Móvil Inferior */
-    .mobile-nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; border-top: 1px solid #1e293b; padding-top: 6px; }
+    /* Barra Móvil Inferior FIJA (zona del pulgar) */
+    .mobile-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 45;
+      background-color: rgba(15, 23, 42, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid #334155;
+      padding: 6px 8px max(8px, env(safe-area-inset-bottom));
+      box-shadow: 0 -6px 20px rgba(0,0,0,0.5);
+    }
     @media (min-width: 900px) { .mobile-nav { display: none; } }
-    .tab-btn { padding: 6px 2px; text-align: center; border-radius: 8px; font-size: 11px; font-weight: 700; color: #94a3b8; background: transparent; border: none; cursor: pointer; }
-    .tab-btn.active { color: #ffffff; background-color: rgba(99, 102, 241, 0.2); border-bottom: 2px solid #6366f1; }
+    .tab-btn { padding: 7px 4px; text-align: center; border-radius: 10px; font-size: 11px; font-weight: 700; color: #94a3b8; background: transparent; border: 1px solid transparent; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; touch-action: manipulation; }
+    .tab-btn.active { color: #ffffff; background-color: rgba(99, 102, 241, 0.25); border-color: #6366f1; }
+    .tab-badge { position: absolute; top: 2px; right: 6px; font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 999px; background-color: #f59e0b; color: #020617; }
 
     /* Layout Principal */
-    main { flex: 1; display: grid; grid-template-columns: 1fr; gap: 12px; padding: 10px; max-width: 1600px; margin: 0 auto; width: 100%; }
-    @media (min-width: 1024px) { main { grid-template-columns: 4fr 5fr 3fr; } }
+    main { flex: 1; display: grid; grid-template-columns: 1fr; gap: 10px; padding: 8px; max-width: 1600px; margin: 0 auto; width: 100%; }
+    @media (min-width: 1024px) { main { grid-template-columns: 4fr 5fr 3fr; padding: 10px; } }
     
-    .panel-box { background-color: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; height: calc(100vh - 10.5rem); overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+    .panel-box { background-color: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; height: calc(100dvh - 9.5rem); overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+    @media (max-width: 899px) {
+      .panel-box { height: calc(100dvh - 11.2rem); min-height: 420px; padding: 8px; }
+    }
+
+    /* Bandeja de Presentes sin Silla + Banner de Mover */
+    .unseated-tray {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 6px 8px;
+      margin-bottom: 6px;
+      background-color: #020617;
+      border: 1.5px solid #334155;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .unseated-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffffff;
+      background-color: #1e293b;
+      border: 1.5px solid #475569;
+      white-space: nowrap;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      flex-shrink: 0;
+    }
+    .unseated-chip.selected {
+      background-color: #d97706 !important;
+      border-color: #fde68a !important;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45);
+      transform: scale(1.03);
+    }
+    .move-mode-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      margin-bottom: 6px;
+      background: linear-gradient(90deg, #78350f, #b45309);
+      border: 1.5px solid #fbbf24;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #fff;
+      flex-shrink: 0;
+    }
     
     /* Piso Blanco del Salón */
     .kingdom-hall-floor {
@@ -60,7 +141,7 @@
       background-color: #f8fafc;
       border: 2px solid #cbd5e1;
       border-radius: 14px;
-      padding: 12px;
+      padding: 10px;
       overflow: auto;
       background-image: 
         linear-gradient(to right, rgba(203, 213, 225, 0.7) 1px, transparent 1px),
@@ -88,26 +169,90 @@
       font-weight: 900;
     }
 
-    /* Sillas */
+    /* Sillas táctiles */
     .chair-seat {
-      width: 38px;
-      height: 38px;
-      border-radius: 9px;
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       user-select: none;
-      border: 1.5px solid transparent;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      border: 2px solid transparent;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
       position: relative;
+      transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+      touch-action: manipulation;
     }
+    @media (max-width: 899px) {
+      .chair-seat { width: 44px; height: 44px; }
+    }
+    .chair-seat:active { transform: scale(0.93); }
     .chair-vacant { background-color: #ffffff; border-color: #cbd5e1; color: #64748b; }
     .chair-vacant:hover { background-color: #f1f5f9; border-color: #94a3b8; }
+    .chair-selected-source {
+      outline: 3px solid #f59e0b !important;
+      outline-offset: 2px;
+      transform: scale(1.06);
+      z-index: 5;
+    }
+    .chair-drop-target {
+      border: 2.5px dashed #10b981 !important;
+      background-color: #d1fae5 !important;
+      color: #065f46 !important;
+      transform: scale(1.08);
+      z-index: 6;
+    }
+    body.placement-active .chair-vacant {
+      border-color: #6366f1;
+      background-color: #eef2ff;
+    }
+
+    /* Fantasma de arrastre táctil */
+    .drag-ghost {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background-color: #4f46e5;
+      color: #ffffff;
+      border: 2px solid #fbbf24;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.55);
+      transform: translate(-50%, -125%);
+      white-space: nowrap;
+    }
+
+    /* Vista Base de Datos Responsiva (Tabla en PC, Tarjetas en Móvil) */
+    .db-table-wrap { display: block; }
+    .db-cards-wrap { display: none; flex-direction: column; gap: 8px; }
+    @media (max-width: 767px) {
+      .db-table-wrap { display: none; }
+      .db-cards-wrap { display: flex; }
+    }
+    .group-pill-btn {
+      padding: 5px 8px;
+      border-radius: 7px;
+      font-size: 10.5px;
+      font-weight: 800;
+      border: 1px solid #334155;
+      background-color: #0f172a;
+      color: #94a3b8;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .group-pill-btn.active {
+      background-color: #4f46e5;
+      color: #ffffff;
+      border-color: #818cf8;
+    }
     
     /* Modales */
-    .modal-overlay { position: fixed; inset: 0; background-color: rgba(0,0,0,0.65); backdrop-filter: blur(3px); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 12px; }
+    .modal-overlay { position: fixed; inset: 0; background-color: rgba(0,0,0,0.68); backdrop-filter: blur(3px); z-index: 55; display: flex; align-items: center; justify-content: center; padding: 12px; }
     .modal-sheet { background-color: #0f172a; border: 2px solid #334155; border-radius: 16px; width: 100%; max-width: 620px; max-height: 90vh; display: flex; flex-direction: column; padding: 14px; box-shadow: 0 20px 40px rgba(0,0,0,0.8); }
     
     @media (max-width: 640px) {
@@ -119,8 +264,9 @@
         max-width: 100%;
         border-radius: 20px 20px 0 0;
         border-bottom: none;
-        max-height: 68vh;
-        animation: slideUp 0.18s ease-out;
+        max-height: 78dvh;
+        animation: slideUp 0.16s ease-out;
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
       }
       .modal-overlay { align-items: flex-end; padding: 0; }
     }
@@ -132,15 +278,15 @@
 </head>
 <body>
 
-  <!-- BANNER DE DIAGNÓSTICO EN TIEMPO REAL -->
-  <div id="cloud-diagnostic-banner" style="background-color: #0f172a; border-bottom: 1px solid #1e293b; padding: 5px 12px; font-size: 11px; display: flex; align-items: center; justify-content: space-between;">
-    <div style="display: flex; align-items: center; gap: 6px;">
+  <!-- BANNER DE DIAGNÓSTICO EN TIEMPO REAL (COMPACTO) -->
+  <div id="cloud-diagnostic-banner" style="background-color: #0f172a; border-bottom: 1px solid #1e293b; padding: 4px 10px; font-size: 10.5px; display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+    <div style="display: flex; align-items: center; gap: 5px; min-width: 0;">
       <span id="cloud-status-icon">🔄</span>
-      <span id="cloud-status-msg" style="color: #cbd5e1; font-weight: 600;">Conectando con Firebase...</span>
+      <span id="cloud-status-msg" style="color: #cbd5e1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Conectando con Firebase...</span>
     </div>
-    <div style="display: flex; align-items: center; gap: 6px;">
-      <span id="session-sync-indicator" style="font-size: 10px; color: #94a3b8; font-family: monospace;">Directorio y sesión sincronizados</span>
-      <button onclick="testCloudConnection(true)" class="btn btn-dark" style="font-size: 10px; padding: 2px 8px;">
+    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+      <span id="session-sync-indicator" style="font-size: 9.5px; color: #94a3b8; font-family: monospace; display: none;">Sincronizado</span>
+      <button onclick="testCloudConnection(true)" class="btn btn-dark" style="font-size: 9.5px; padding: 2px 7px;">
         Probar Nube
       </button>
     </div>
@@ -151,29 +297,14 @@
     <div class="header-container">
       
       <div class="header-top-row">
-        <!-- Identidad, Selector de Fecha y Catálogo de Historial -->
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <div style="width: 32px; height: 32px; background-color: #4f46e5; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px;">🏛️</div>
+        <!-- Identidad + Toggle Fecha Móvil -->
+        <div style="display: flex; align-items: center; gap: 7px;">
+          <div style="width: 30px; height: 30px; background-color: #4f46e5; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0;">🏛️</div>
           <div>
             <h1 style="font-size: 13px; font-weight: 800; line-height: 1.1;">Asistencia Jardín</h1>
-            <p style="font-size: 9px; color: #94a3b8; font-family: monospace;">Los Palmitos – Sucre</p>
-          </div>
-          
-          <!-- Controles de Fecha y Tipo de Reunión -->
-          <div style="display: flex; align-items: center; gap: 4px; background-color: #020617; padding: 3px 6px; border-radius: 8px; border: 1px solid #1e293b; margin-left: 6px;">
-            <select id="meeting-type-select" onchange="onMeetingDateOrTypeChanged()" style="background: transparent; color: #a5b4fc; font-size: 11px; font-weight: 700; border: none; outline: none; cursor: pointer;">
-              <option value="Entre semana" style="background-color: #0f172a; color: #fff;">Entre semana</option>
-              <option value="Fin de semana" style="background-color: #0f172a; color: #fff;">Fin de semana</option>
-            </select>
-            <input type="date" id="meeting-date-input" onchange="onMeetingDateOrTypeChanged()" style="background: transparent; color: #cbd5e1; font-size: 11px; border: none; outline: none; cursor: pointer;">
-          </div>
-
-          <!-- Selector de Reuniones Pasadas Guardadas -->
-          <div style="display: flex; align-items: center; gap: 4px; background-color: #020617; padding: 3px 6px; border-radius: 8px; border: 1px solid #334155;">
-            <span style="font-size: 10px; color: #fbbf24;">📁 Historial:</span>
-            <select id="history-sessions-select" onchange="loadSelectedPastMeeting(this.value)" style="background: transparent; color: #fde68a; font-size: 10.5px; font-weight: 700; border: none; outline: none; cursor: pointer; max-width: 170px;">
-              <option value="" style="background-color: #0f172a; color: #fff;">(Reuniones guardadas)</option>
-            </select>
+            <button onclick="toggleMobileMeta()" id="mobile-meta-summary" class="mobile-meta-toggle" style="background: none; border: none; color: #a5b4fc; font-size: 10px; font-weight: 700; cursor: pointer; padding: 0; align-items: center; gap: 3px;">
+              📅 Fecha / Historial ▾
+            </button>
           </div>
         </div>
 
@@ -189,83 +320,124 @@
 
         <!-- ACCIONES RÁPIDAS MÓVILES -->
         <div class="mobile-header-actions">
-          <button onclick="toggleDesignMode()" id="btn-toggle-design-mob" class="btn btn-amber" style="padding: 4px 8px; font-size: 10px;">✏️ Sillas</button>
-          <button onclick="startNewMeetingSession()" class="btn btn-rose" style="padding: 4px 8px; font-size: 10px;">🔄 Nueva</button>
-          <button onclick="openReportModal()" class="btn btn-emerald" style="padding: 4px 10px; font-size: 10px;">📋 Reporte</button>
+          <button onclick="toggleDesignMode()" id="btn-toggle-design-mob" class="btn btn-amber" style="padding: 5px 8px; font-size: 10.5px;">✏️ Sillas</button>
+          <button onclick="startNewMeetingSession()" class="btn btn-rose" style="padding: 5px 8px; font-size: 10.5px;">🔄 Nueva</button>
+          <button onclick="openReportModal()" class="btn btn-emerald" style="padding: 5px 10px; font-size: 10.5px;">📋 Reporte</button>
         </div>
       </div>
 
+      <!-- Controles de Fecha, Tipo e Historial (Colapsables en móvil) -->
+      <div id="meeting-meta-controls" class="meeting-meta-controls">
+        <div style="display: flex; align-items: center; gap: 4px; background-color: #020617; padding: 4px 8px; border-radius: 8px; border: 1px solid #1e293b;">
+          <select id="meeting-type-select" onchange="onMeetingDateOrTypeChanged()" style="background: transparent; color: #a5b4fc; font-size: 11px; font-weight: 700; border: none; outline: none; cursor: pointer;">
+            <option value="Entre semana" style="background-color: #0f172a; color: #fff;">Entre semana</option>
+            <option value="Fin de semana" style="background-color: #0f172a; color: #fff;">Fin de semana</option>
+          </select>
+          <input type="date" id="meeting-date-input" onchange="onMeetingDateOrTypeChanged()" style="background: transparent; color: #cbd5e1; font-size: 11px; border: none; outline: none; cursor: pointer;">
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 4px; background-color: #020617; padding: 4px 8px; border-radius: 8px; border: 1px solid #334155;">
+          <span style="font-size: 10px; color: #fbbf24;">📁</span>
+          <select id="history-sessions-select" onchange="loadSelectedPastMeeting(this.value)" style="background: transparent; color: #fde68a; font-size: 10.5px; font-weight: 700; border: none; outline: none; cursor: pointer; max-width: 170px;">
+            <option value="" style="background-color: #0f172a; color: #fff;">(Reuniones guardadas)</option>
+          </select>
+        </div>
+
+        <button onclick="openBackupModal()" class="btn btn-dark mobile-meta-toggle" style="padding: 4px 8px; font-size: 10px;">💾 Backup</button>
+      </div>
+
       <!-- Métricas Globales en Vivo -->
-      <div class="metrics-bar">
+      <div class="metrics-bar no-scrollbar">
         <div class="metric-item">
-          <span style="color: #94a3b8; font-size: 9px; font-weight: 700;">Salón Pral</span>
+          <span style="color: #94a3b8; font-size: 8.5px; font-weight: 700;">Salón</span>
           <span id="stat-main" class="metric-val" style="color: #38bdf8;">0</span>
         </div>
         <div class="metric-sep"></div>
         <div class="metric-item">
-          <span style="color: #94a3b8; font-size: 9px; font-weight: 700;">Sala 2</span>
+          <span style="color: #94a3b8; font-size: 8.5px; font-weight: 700;">Sala 2</span>
           <span id="stat-sec" class="metric-val" style="color: #2dd4bf;">0</span>
         </div>
         <div class="metric-sep"></div>
         <div class="metric-item">
-          <span style="color: #94a3b8; font-size: 9px; font-weight: 700;">Cabina/Acom</span>
+          <span style="color: #94a3b8; font-size: 8.5px; font-weight: 700;">Tareas</span>
           <span id="stat-tasks" class="metric-val" style="color: #fbbf24;">0</span>
         </div>
         <div class="metric-sep"></div>
         <div class="metric-item">
-          <span style="color: #34d399; font-size: 9px; font-weight: 800;">Presencial</span>
+          <span style="color: #34d399; font-size: 8.5px; font-weight: 800;">Presencial</span>
           <span id="stat-presential" class="metric-val" style="color: #34d399;">0</span>
         </div>
         <div class="metric-sep"></div>
         <div class="metric-item">
-          <span style="color: #60a5fa; font-size: 9px; font-weight: 800;">Zoom</span>
+          <span style="color: #60a5fa; font-size: 8.5px; font-weight: 800;">Zoom</span>
           <span id="stat-zoom" class="metric-val" style="color: #60a5fa;">0</span>
         </div>
         <div class="metric-sep"></div>
-        <div class="metric-item" style="background-color: rgba(79, 70, 229, 0.2); padding: 2px 8px; border-radius: 6px; border: 1px solid #4f46e5;">
-          <span style="color: #c7d2fe; font-size: 9px; font-weight: 900;">GRAN TOTAL</span>
+        <div class="metric-item" style="background-color: rgba(79, 70, 229, 0.22); padding: 2px 8px; border-radius: 6px; border: 1px solid #4f46e5;">
+          <span style="color: #c7d2fe; font-size: 8.5px; font-weight: 900;">TOTAL</span>
           <span id="stat-grand" class="metric-val" style="color: #ffffff;">0</span>
         </div>
-      </div>
-
-      <!-- Navegación Móvil Inferior -->
-      <div class="mobile-nav">
-        <button onclick="switchMobileView('hall')" id="mob-nav-hall" class="tab-btn active">🏛️ Salón</button>
-        <button onclick="switchMobileView('list')" id="mob-nav-list" class="tab-btn">📋 Lista</button>
-        <button onclick="switchMobileView('zoom')" id="mob-nav-zoom" class="tab-btn">💻 Zoom</button>
-        <button onclick="switchMobileView('db')" id="mob-nav-db" class="tab-btn">👥 Base Datos</button>
       </div>
 
     </div>
   </header>
 
+  <!-- NAVEGACIÓN MÓVIL INFERIOR FIJA (ZONA DEL PULGAR) -->
+  <nav class="mobile-nav">
+    <button onclick="switchMobileView('hall')" id="mob-nav-hall" class="tab-btn active">
+      <span>🏛️ Salón</span>
+      <span id="badge-unseated-hall" class="tab-badge hidden">0</span>
+    </button>
+    <button onclick="switchMobileView('list')" id="mob-nav-list" class="tab-btn">
+      <span>⚡ Pase Lista</span>
+    </button>
+    <button onclick="switchMobileView('zoom')" id="mob-nav-zoom" class="tab-btn">
+      <span>📹 Zoom</span>
+      <span id="badge-zoom-tab" class="tab-badge hidden" style="background-color: #3b82f6; color: #fff;">0</span>
+    </button>
+    <button onclick="switchMobileView('db')" id="mob-nav-db" class="tab-btn">
+      <span>👥 Grupos/DB</span>
+    </button>
+  </nav>
+
   <!-- VISTA 1: SALÓN + LISTA + ZOOM -->
   <main id="view-salon-mode">
     
-    <!-- COLUMNA 1: LISTADO LATERAL DE HERMANOS -->
+    <!-- COLUMNA 1: PASE DE LISTA RÁPIDO (HERMANOS Y FAMILIAS) -->
     <aside id="panel-directory-col" class="panel-box">
       <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; flex-shrink: 0;">
-        <div style="position: relative;">
-          <input type="text" id="dir-search-input" oninput="window.filterDirectory(this.value)" placeholder="Buscar hermano o familia (sin tildes)..." style="width: 100%; padding: 6px 24px 6px 26px; font-size: 11px; background-color: #020617; border: 1px solid #1e293b; border-radius: 8px; color: #fff; outline: none;">
-          <span style="position: absolute; left: 8px; top: 6px; font-size: 11px; color: #64748b;">🔍</span>
-          <button onclick="clearDirectorySearch()" id="dir-clear-search" style="display: none; position: absolute; right: 8px; top: 5px; color: #94a3b8; background: none; border: none; cursor: pointer; font-size: 11px;">✕</button>
+        <div style="display: flex; gap: 5px; align-items: center;">
+          <div style="position: relative; flex: 1;">
+            <input type="text" id="dir-search-input" oninput="window.filterDirectory(this.value)" placeholder="Buscar nombre o familia..." style="width: 100%; padding: 8px 26px 8px 28px; font-size: 12px; background-color: #020617; border: 1.5px solid #334155; border-radius: 10px; color: #fff; outline: none;">
+            <span style="position: absolute; left: 9px; top: 8px; font-size: 12px; color: #64748b;">🔍</span>
+            <button onclick="clearDirectorySearch()" id="dir-clear-search" style="display: none; position: absolute; right: 8px; top: 7px; color: #94a3b8; background: none; border: none; cursor: pointer; font-size: 13px; padding: 0 4px;">✕</button>
+          </div>
+          <button onclick="toggleFamilyGroupView()" id="btn-toggle-fam-view" class="btn btn-teal" style="padding: 8px 9px; font-size: 10.5px; white-space: nowrap;" title="Agrupar por familias para marcar en 1 toque">👨‍👩‍👧 Familias</button>
+          <button onclick="toggleQuickVisitorBar()" class="btn btn-dark" style="padding: 8px 9px; font-size: 10.5px; white-space: nowrap;" title="Registrar visitante rápido">+ Vis</button>
+        </div>
+
+        <!-- Barra rápida para agregar visitante en 1 paso -->
+        <div id="quick-visitor-bar" class="hidden" style="display: flex; gap: 5px; background-color: #020617; padding: 6px; border-radius: 10px; border: 1.5px solid #0f766e;">
+          <input type="text" id="quick-visitor-name" placeholder="Nombre del visitante..." onkeydown="if(event.key==='Enter') addQuickVisitor('main')" style="flex: 1; padding: 6px 8px; font-size: 12px; background-color: #0f172a; border: 1px solid #334155; border-radius: 8px; color: #fff; outline: none;">
+          <button onclick="addQuickVisitor('main')" class="btn btn-indigo" style="padding: 6px 9px; font-size: 10.5px;">+ Salón</button>
+          <button onclick="addQuickVisitor('zoom')" class="btn btn-emerald" style="padding: 6px 9px; font-size: 10.5px;">+ Zoom</button>
         </div>
 
         <div style="display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px;" class="no-scrollbar" id="group-filters-wrapper">
-          <button onclick="setFilterGroup('TODOS')" class="btn btn-indigo" data-g="TODOS" style="padding: 3px 8px; font-size: 10px;">Todos</button>
-          <button onclick="setFilterGroup('Grupo 1')" class="btn btn-dark" data-g="Grupo 1" style="padding: 3px 8px; font-size: 10px; color: #38bdf8;">G1</button>
-          <button onclick="setFilterGroup('Grupo 2')" class="btn btn-dark" data-g="Grupo 2" style="padding: 3px 8px; font-size: 10px; color: #34d399;">G2</button>
-          <button onclick="setFilterGroup('Grupo 3')" class="btn btn-dark" data-g="Grupo 3" style="padding: 3px 8px; font-size: 10px; color: #fbbf24;">G3</button>
-          <button onclick="setFilterGroup('Grupo 4')" class="btn btn-dark" data-g="Grupo 4" style="padding: 3px 8px; font-size: 10px; color: #c084fc;">G4</button>
-          <button onclick="setFilterGroup('Grupo 5')" class="btn btn-dark" data-g="Grupo 5" style="padding: 3px 8px; font-size: 10px; color: #f472b6;">G5</button>
-          <button onclick="setFilterGroup('Menor')" class="btn btn-dark" data-g="Menor" style="padding: 3px 8px; font-size: 10px; color: #2dd4bf;">Menores</button>
-          <button onclick="setFilterGroup('Visitante')" class="btn btn-dark" data-g="Visitante" style="padding: 3px 8px; font-size: 10px; color: #cbd5e1;">Vis</button>
+          <button onclick="setFilterGroup('TODOS')" class="btn btn-indigo" data-g="TODOS" style="padding: 5px 10px; font-size: 10.5px;">Todos</button>
+          <button onclick="setFilterGroup('Grupo 1')" class="btn btn-dark" data-g="Grupo 1" style="padding: 5px 10px; font-size: 10.5px; color: #38bdf8;">G1</button>
+          <button onclick="setFilterGroup('Grupo 2')" class="btn btn-dark" data-g="Grupo 2" style="padding: 5px 10px; font-size: 10.5px; color: #34d399;">G2</button>
+          <button onclick="setFilterGroup('Grupo 3')" class="btn btn-dark" data-g="Grupo 3" style="padding: 5px 10px; font-size: 10.5px; color: #fbbf24;">G3</button>
+          <button onclick="setFilterGroup('Grupo 4')" class="btn btn-dark" data-g="Grupo 4" style="padding: 5px 10px; font-size: 10.5px; color: #c084fc;">G4</button>
+          <button onclick="setFilterGroup('Grupo 5')" class="btn btn-dark" data-g="Grupo 5" style="padding: 5px 10px; font-size: 10.5px; color: #f472b6;">G5</button>
+          <button onclick="setFilterGroup('Menor')" class="btn btn-dark" data-g="Menor" style="padding: 5px 10px; font-size: 10.5px; color: #2dd4bf;">Menores</button>
+          <button onclick="setFilterGroup('Visitante')" class="btn btn-dark" data-g="Visitante" style="padding: 5px 10px; font-size: 10.5px; color: #cbd5e1;">Vis</button>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background-color: #020617; padding: 3px; border-radius: 8px; border: 1px solid #1e293b; font-size: 10px;">
-          <button onclick="setStatusFilter('ALL')" id="st-filter-all" style="padding: 4px; border-radius: 6px; font-weight: 700; background-color: #4f46e5; color: #fff; border: none; cursor: pointer;">Todos (<span id="st-cnt-all">0</span>)</button>
-          <button onclick="setStatusFilter('PENDING')" id="st-filter-pen" style="padding: 4px; border-radius: 6px; font-weight: 600; color: #94a3b8; background: transparent; border: none; cursor: pointer;">Sin Ubicar (<span id="st-cnt-pen">0</span>)</button>
-          <button onclick="setStatusFilter('PLACED')" id="st-filter-pla" style="padding: 4px; border-radius: 6px; font-weight: 600; color: #94a3b8; background: transparent; border: none; cursor: pointer;">Ubicados (<span id="st-cnt-pla">0</span>)</button>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background-color: #020617; padding: 3px; border-radius: 9px; border: 1px solid #1e293b; font-size: 10.5px;">
+          <button onclick="setStatusFilter('ALL')" id="st-filter-all" style="padding: 6px 4px; border-radius: 7px; font-weight: 700; background-color: #4f46e5; color: #fff; border: none; cursor: pointer;">Todos (<span id="st-cnt-all">0</span>)</button>
+          <button onclick="setStatusFilter('PENDING')" id="st-filter-pen" style="padding: 6px 4px; border-radius: 7px; font-weight: 600; color: #94a3b8; background: transparent; border: none; cursor: pointer;">Faltan (<span id="st-cnt-pen">0</span>)</button>
+          <button onclick="setStatusFilter('PLACED')" id="st-filter-pla" style="padding: 6px 4px; border-radius: 7px; font-weight: 600; color: #94a3b8; background: transparent; border: none; cursor: pointer;">Presentes (<span id="st-cnt-pla">0</span>)</button>
         </div>
       </div>
 
@@ -277,30 +449,43 @@
       </div>
     </aside>
 
-    <!-- COLUMNA 2: SALÓN DEL REINO CON PISO BLANCO Y GESTIÓN COMPLETA DE SILLAS -->
+    <!-- COLUMNA 2: SALÓN DEL REINO CON PISO BLANCO, BANDEJA POR UBICAR Y ARRASTRE TÁCTIL -->
     <section id="panel-hall-col" class="panel-box" style="padding: 8px;">
       
-      <!-- PLATAFORMA PRINCIPAL CON CONTROLES COMPLETOS -->
-      <div style="background: linear-gradient(to right, #92400e, #b45309, #92400e); border: 2px solid #f59e0b; border-radius: 10px; padding: 6px 10px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.25);">
+      <!-- PLATAFORMA PRINCIPAL CON CONTROLES LIMPIOS -->
+      <div style="background: linear-gradient(to right, #92400e, #b45309, #92400e); border: 2px solid #f59e0b; border-radius: 10px; padding: 5px 9px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.25); gap: 6px; flex-wrap: wrap;">
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="background-color: rgba(0,0,0,0.5); border: 1px solid #fbbf24; color: #fde68a; font-size: 9px; font-weight: 900; padding: 2px 6px; border-radius: 6px;">🎤 ATRIL</span>
           <span style="font-size: 11px; font-weight: 900; letter-spacing: 0.05em; color: #ffffff;">PLATAFORMA</span>
         </div>
 
         <div style="display: flex; align-items: center; gap: 4px; background-color: rgba(15, 23, 42, 0.9); padding: 2px 6px; border-radius: 8px; border: 1px solid #475569;">
-          <button onclick="addHallRow()" class="btn btn-emerald" style="padding: 3px 6px; font-size: 9.5px;" title="Agregar una nueva fila al final del salón">+ Fila</button>
-          <button onclick="removeHallRow()" class="btn btn-rose" style="padding: 3px 6px; font-size: 9.5px;" title="Quitar la última fila del salón">- Fila</button>
-          <button onclick="addChairToAllRows()" class="btn btn-teal" style="padding: 3px 6px; font-size: 9px;" title="Añadir 1 silla a todas las filas">+ Silla a Todas</button>
-          <div style="width: 1px; height: 14px; background-color: #475569; margin: 0 2px;"></div>
-          <button onclick="adjustHallZoom(-0.15)" style="background: none; border: none; color: #cbd5e1; font-weight: 900; cursor: pointer; padding: 0 3px;">-</button>
-          <span id="zoom-lvl-txt" style="font-size: 9px; font-family: monospace; font-weight: 700; color: #a5b4fc; min-width: 32px; text-align: center;">100%</span>
-          <button onclick="adjustHallZoom(0.15)" style="background: none; border: none; color: #cbd5e1; font-weight: 900; cursor: pointer; padding: 0 3px;">+</button>
+          <button onclick="addHallRow()" class="btn btn-emerald design-only-ctrl" style="padding: 3px 6px; font-size: 9.5px;" title="Agregar una nueva fila al final del salón">+ Fila</button>
+          <button onclick="removeHallRow()" class="btn btn-rose design-only-ctrl" style="padding: 3px 6px; font-size: 9.5px;" title="Quitar la última fila del salón">- Fila</button>
+          <button onclick="addChairToAllRows()" class="btn btn-teal design-only-ctrl" style="padding: 3px 6px; font-size: 9px;" title="Añadir 1 silla a todas las filas">+ Silla Todas</button>
+          <div class="design-only-ctrl" style="width: 1px; height: 14px; background-color: #475569; margin: 0 2px;"></div>
+          <button onclick="adjustHallZoom(-0.12)" style="background: none; border: none; color: #cbd5e1; font-weight: 900; cursor: pointer; padding: 2px 6px; font-size: 13px;">−</button>
+          <span id="zoom-lvl-txt" onclick="fitHallToScreen()" style="font-size: 9.5px; font-family: monospace; font-weight: 700; color: #a5b4fc; min-width: 34px; text-align: center; cursor: pointer;" title="Toca para ajustar a pantalla">100%</span>
+          <button onclick="adjustHallZoom(0.12)" style="background: none; border: none; color: #cbd5e1; font-weight: 900; cursor: pointer; padding: 2px 6px; font-size: 13px;">+</button>
+          <button onclick="fitHallToScreen()" class="btn btn-dark" style="padding: 2px 6px; font-size: 9.5px;" title="Ajustar mapa al ancho de pantalla">⤢</button>
         </div>
+      </div>
+
+      <!-- BANNER ACTIVO DE MOVER / UBICAR CON UN TOQUE -->
+      <div id="move-mode-banner" class="move-mode-banner hidden">
+        <span id="move-mode-text">🖐️ Toca una silla para ubicar...</span>
+        <button onclick="cancelPlacementMode()" class="btn btn-dark" style="padding: 4px 8px; font-size: 10px;">Cancelar</button>
+      </div>
+
+      <!-- BANDEJA: PRESENTES EN SALÓN SIN SILLA EXACTA TODAVÍA (ARRASTRAR O TOCAR) -->
+      <div id="unseated-tray-wrap" class="unseated-tray no-scrollbar hidden">
+        <span style="font-size: 10px; font-weight: 800; color: #fbbf24; white-space: nowrap; flex-shrink: 0;">🪑 Por ubicar (<span id="unseated-tray-count">0</span>):</span>
+        <div id="unseated-tray-chips" style="display: flex; align-items: center; gap: 6px;"></div>
       </div>
 
       <!-- PISO DE PORCELANA CLARA DEL SALÓN -->
       <div class="kingdom-hall-floor no-scrollbar" id="hall-scroll-container">
-        <div id="hall-scalable-wrapper" style="transition: transform 0.15s; transform-origin: top center;">
+        <div id="hall-scalable-wrapper" style="transition: transform 0.15s; transform-origin: top left;">
           
           <div style="display: flex; justify-content: center; gap: 8px; min-width: max-content; margin: 0 auto;">
             
@@ -308,9 +493,9 @@
             <div class="island-card">
               <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 4px; margin-bottom: 6px; border-bottom: 1.5px solid #e2e8f0; gap: 6px;">
                 <span style="font-size: 10px; font-weight: 900; color: #0284c7; text-transform: uppercase;">⬅️ Isla Izq</span>
-                <div style="display: flex; gap: 2px;">
-                  <button onclick="modifySeatsAllRows('left', 1)" class="btn btn-emerald" style="padding: 1px 5px; font-size: 8.5px;" title="Añadir una silla a todas las bancas de la izquierda">+ Silla</button>
-                  <button onclick="modifySeatsAllRows('left', -1)" class="btn btn-rose" style="padding: 1px 5px; font-size: 8.5px;" title="Quitar una silla a todas las bancas de la izquierda">- Silla</button>
+                <div class="design-only-ctrl" style="gap: 2px;">
+                  <button onclick="modifySeatsAllRows('left', 1)" class="btn btn-emerald" style="padding: 2px 6px; font-size: 9px;" title="Añadir una silla a todas las bancas de la izquierda">+ Silla</button>
+                  <button onclick="modifySeatsAllRows('left', -1)" class="btn btn-rose" style="padding: 2px 6px; font-size: 9px;" title="Quitar una silla a todas las bancas de la izquierda">- Silla</button>
                 </div>
               </div>
               <div style="display: flex; flex-direction: column; gap: 6px;" id="grid-hall-left"></div>
@@ -334,9 +519,9 @@
             <div class="island-card">
               <div style="display: flex; align-items: center; justify-content: space-between; padding-bottom: 4px; margin-bottom: 6px; border-bottom: 1.5px solid #e2e8f0; gap: 6px;">
                 <span style="font-size: 10px; font-weight: 900; color: #059669; text-transform: uppercase;">Isla Der ➡️</span>
-                <div style="display: flex; gap: 2px;">
-                  <button onclick="modifySeatsAllRows('right', 1)" class="btn btn-emerald" style="padding: 1px 5px; font-size: 8.5px;" title="Añadir una silla a todas las bancas de la derecha">+ Silla</button>
-                  <button onclick="modifySeatsAllRows('right', -1)" class="btn btn-rose" style="padding: 1px 5px; font-size: 8.5px;" title="Quitar una silla a todas las bancas de la derecha">- Silla</button>
+                <div class="design-only-ctrl" style="gap: 2px;">
+                  <button onclick="modifySeatsAllRows('right', 1)" class="btn btn-emerald" style="padding: 2px 6px; font-size: 9px;" title="Añadir una silla a todas las bancas de la derecha">+ Silla</button>
+                  <button onclick="modifySeatsAllRows('right', -1)" class="btn btn-rose" style="padding: 2px 6px; font-size: 9px;" title="Quitar una silla a todas las bancas de la derecha">- Silla</button>
                 </div>
               </div>
               <div style="display: flex; flex-direction: column; gap: 6px;" id="grid-hall-right"></div>
@@ -401,24 +586,34 @@
 
   </main>
 
-  <!-- VISTA 2: BASE DE DATOS (CON BOTONES DE EDITAR OPERATIVOS) -->
-  <main id="view-db-mode" style="display: none; padding: 12px;">
-    <div style="background-color: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
+  <!-- VISTA 2: BASE DE DATOS Y REESTRUCTURACIÓN DE GRUPOS -->
+  <main id="view-db-mode" style="display: none; padding: 10px;">
+    <div style="background-color: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 10px 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px;">
       <div>
-        <h2 style="font-size: 13px; font-weight: 800; color: #fff;">👥 Directorio Oficial de Integrantes y Familias</h2>
-        <p style="font-size: 9.5px; color: #94a3b8;">Sincronizado en tiempo real en la nube (<span id="db-members-count-txt">76</span> Integrantes)</p>
+        <h2 style="font-size: 13px; font-weight: 800; color: #fff;">👥 Directorio y Reestructuración de Grupos</h2>
+        <p style="font-size: 9.5px; color: #94a3b8;">Sincronizado en tiempo real (<span id="db-members-count-txt">76</span> integrantes)</p>
       </div>
-      <div style="display: flex; gap: 6px;">
-        <button onclick="openEditMemberModal(null)" class="btn btn-indigo">+ Nuevo Integrante</button>
-        <button onclick="downloadCSV()" class="btn btn-dark">📊 Descargar CSV</button>
-        <button onclick="switchView('salon')" class="btn btn-emerald">✕ Volver al Salón</button>
+      <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+        <button onclick="toggleRestructureMode()" id="btn-toggle-restructure" class="btn btn-amber" style="font-size: 10.5px;">⚡ Reestructurar Grupos</button>
+        <button onclick="openEditMemberModal(null)" class="btn btn-indigo" style="font-size: 10.5px;">+ Nuevo</button>
+        <button onclick="downloadCSV()" class="btn btn-dark" style="font-size: 10.5px;">📊 CSV</button>
+        <button onclick="switchView('salon')" class="btn btn-emerald" style="font-size: 10.5px;">🏛️ Salón</button>
       </div>
     </div>
 
-    <div style="margin-bottom: 10px; display: flex; gap: 8px;">
-      <input type="text" id="db-search-input" oninput="window.renderDBTable(this.value)" placeholder="Buscar por nombre, apellido, hogar o alias (sin tildes)..." style="flex: 1; padding: 8px 12px; font-size: 11px; background-color: #020617; border: 1px solid #1e293b; border-radius: 10px; color: #fff; outline: none;">
+    <!-- Banner explicativo cuando está activo el modo Reestructurar Grupos -->
+    <div id="restructure-mode-banner" class="hidden" style="background-color: rgba(217, 119, 6, 0.16); border: 1.5px solid #f59e0b; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px;">
+      <span style="color: #fde68a; font-weight: 700;">⚡ Modo Reestructuración ACTIVO: Toca G1–G5 para cambiar de grupo al instante.</span>
+      <label style="display: inline-flex; align-items: center; gap: 6px; color: #fff; font-weight: 700; cursor: pointer;">
+        <input type="checkbox" id="restructure-apply-family" checked style="width: 16px; height: 16px; accent-color: #f59e0b;">
+        Aplicar cambio a toda la familia
+      </label>
+    </div>
+
+    <div style="margin-bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
+      <input type="text" id="db-search-input" oninput="window.renderDBTable(this.value)" placeholder="Buscar por nombre, apellido o familia..." style="flex: 1; min-width: 180px; padding: 8px 12px; font-size: 12px; background-color: #020617; border: 1.5px solid #334155; border-radius: 10px; color: #fff; outline: none;">
       
-      <select id="db-group-select-filter" onchange="window.renderDBTable()" style="padding: 8px 12px; font-size: 11px; background-color: #020617; border: 1px solid #1e293b; border-radius: 10px; color: #a5b4fc; outline: none; font-weight: 700;">
+      <select id="db-group-select-filter" onchange="window.renderDBTable()" style="padding: 8px 10px; font-size: 11.5px; background-color: #020617; border: 1.5px solid #334155; border-radius: 10px; color: #a5b4fc; outline: none; font-weight: 700;">
         <option value="ALL">Todos los Grupos</option>
         <option value="Grupo 1">Grupo 1</option>
         <option value="Grupo 2">Grupo 2</option>
@@ -430,7 +625,11 @@
       </select>
     </div>
 
-    <div style="background-color: #0f172a; border: 1px solid #1e293b; border-radius: 14px; overflow: auto; max-height: calc(100vh - 14rem);">
+    <!-- Vista Tarjetas (Celular y Tablet pequeña) -->
+    <div id="db-members-cards-container" class="db-cards-wrap" style="padding-bottom: 20px;"></div>
+
+    <!-- Vista Tabla (Escritorio y Tablet grande) -->
+    <div class="db-table-wrap" style="background-color: #0f172a; border: 1px solid #1e293b; border-radius: 14px; overflow: auto; max-height: calc(100dvh - 14.5rem);">
       <table style="width: 100%; text-align: left; font-size: 11px; border-collapse: collapse;">
         <thead style="background-color: #020617; color: #94a3b8; font-size: 9.5px; text-transform: uppercase; position: sticky; top: 0; z-index: 10;">
           <tr>
@@ -449,59 +648,79 @@
   </main>
 
   <!-- MODAL: ASIGNACIÓN RÁPIDA CONTINUA -->
-  <div id="modal-seat" class="modal-overlay hidden">
+  <div id="modal-seat" class="modal-overlay hidden" onclick="if(event.target===this) closeModal('modal-seat')">
     <div class="modal-sheet modal-sheet-mobile">
       
       <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e293b; padding-bottom: 8px; margin-bottom: 8px; flex-shrink: 0;">
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="width: 8px; height: 8px; border-radius: 50%; background-color: #34d399; display: inline-block;"></span>
           <div>
-            <h3 id="modal-seat-title" style="font-size: 12.5px; font-weight: 800; color: #fff;">🪑 Asignar Silla</h3>
-            <p id="modal-seat-subtitle" style="font-size: 9.5px; color: #a5b4fc;">Escribe y presiona Enter para sentar y pasar a la siguiente</p>
+            <h3 id="modal-seat-title" style="font-size: 13px; font-weight: 800; color: #fff;">🪑 Asignar Silla</h3>
+            <p id="modal-seat-subtitle" style="font-size: 10px; color: #a5b4fc;">Toca a la persona o familia para ubicar</p>
           </div>
         </div>
-        <button onclick="closeModal('modal-seat')" style="background: none; border: none; color: #94a3b8; font-weight: 700; font-size: 12px; cursor: pointer;">✕ Cerrar</button>
+        <button onclick="closeModal('modal-seat')" class="btn btn-dark" style="padding: 5px 9px; font-size: 11px;">✕ Cerrar</button>
       </div>
 
-      <!-- Ficha del Ocupante Actual (CON BOTÓN DE EDITAR PERSONA FUNCIONAL) -->
+      <!-- Ficha del Ocupante Actual (CON BOTÓN MOVER + EDITAR + ZOOM + LIBERAR) -->
       <div id="modal-occupant-card" style="display: none; background-color: #020617; border: 1.5px solid #4338ca; border-radius: 12px; padding: 10px; margin-bottom: 8px; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0,0,0,0.4);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; padding-bottom: 4px; border-bottom: 1px solid #1e293b;">
           <span style="font-size: 9.5px; font-weight: 800; color: #a5b4fc; text-transform: uppercase;">OCUPANTE ACTUAL</span>
-          <span id="modal-occ-role-badge" style="font-size: 8.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px; background-color: #1e1b4b; color: #a5b4fc;">PUB</span>
+          <span id="modal-occ-role-badge" style="font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 4px; background-color: #1e1b4b; color: #a5b4fc;">PUB</span>
         </div>
-        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-          <div style="min-width: 0; flex: 1;">
-            <strong id="modal-occ-name" style="font-size: 13px; color: #fff; display: block; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Nombre</strong>
-            <span id="modal-occ-details" style="font-size: 9.5px; color: #94a3b8; display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Familia • Grupo</span>
-          </div>
-          <div style="display: flex; gap: 4px; flex-shrink: 0;">
-            <button id="modal-occ-btn-edit" class="btn btn-emerald" style="padding: 4px 8px; font-size: 10px;">✏️ Editar</button>
-            <button id="modal-occ-btn-zoom" class="btn btn-indigo" style="padding: 4px 8px; font-size: 10px;">📹 A Zoom</button>
-            <button onclick="vacateCurrentSeat()" class="btn btn-rose" style="padding: 4px 8px; font-size: 10px;">✕ Liberar</button>
-          </div>
+        <div style="margin-bottom: 8px;">
+          <strong id="modal-occ-name" style="font-size: 13.5px; color: #fff; display: block; line-height: 1.2;">Nombre</strong>
+          <span id="modal-occ-details" style="font-size: 10px; color: #94a3b8; display: block; margin-top: 2px;">Familia • Grupo</span>
         </div>
-        <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #1e293b; display: flex; justify-content: flex-end;">
-          <button onclick="disableCurrentSeatFromModal()" class="btn btn-dark" style="padding: 3px 8px; font-size: 9.5px; color: #f87171;" title="Quita o anula esta silla del mapa">🚫 Eliminar / Anular esta Silla</button>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;">
+          <button id="modal-occ-btn-move" class="btn btn-amber" style="padding: 7px 8px; font-size: 11px;">🖐️ Mover de Silla</button>
+          <button id="modal-occ-btn-edit" class="btn btn-emerald" style="padding: 7px 8px; font-size: 11px;">✏️ Editar Datos</button>
+          <button id="modal-occ-btn-zoom" class="btn btn-indigo" style="padding: 7px 8px; font-size: 11px;">📹 Pasar a Zoom</button>
+          <button onclick="vacateCurrentSeat()" class="btn btn-rose" style="padding: 7px 8px; font-size: 11px;">✕ Quitar de Silla</button>
+        </div>
+        <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center;">
+          <button id="modal-occ-btn-unseat-only" class="btn btn-dark" style="padding: 4px 8px; font-size: 9.5px; color: #fde68a;" title="Sigue contando como presente en el Salón pero sin silla exacta">🪑 Dejar en Salón (sin silla)</button>
+          <button onclick="disableCurrentSeatFromModal()" class="btn btn-dark" style="padding: 4px 8px; font-size: 9.5px; color: #f87171;" title="Quita o anula esta silla del mapa">🚫 Anular Silla</button>
         </div>
       </div>
 
       <!-- Buscador Rápido -->
       <div style="position: relative; margin-bottom: 6px; flex-shrink: 0;">
-        <input type="text" id="modal-seat-search" oninput="window.renderSeatList(this.value)" placeholder="Escribe apellido o nombre (Enter para sentar)..." style="width: 100%; padding: 7px 10px 7px 28px; font-size: 11.5px; background-color: #020617; border: 2px solid #4f46e5; border-radius: 10px; color: #fff; outline: none;">
-        <span style="position: absolute; left: 8px; top: 7px; color: #818cf8; font-size: 11px;">⚡</span>
+        <input type="text" id="modal-seat-search" oninput="window.renderSeatList(this.value)" placeholder="Buscar apellido o nombre..." style="width: 100%; padding: 8px 10px 8px 28px; font-size: 12.5px; background-color: #020617; border: 2px solid #4f46e5; border-radius: 10px; color: #fff; outline: none;">
+        <span style="position: absolute; left: 9px; top: 9px; color: #818cf8; font-size: 12px;">⚡</span>
       </div>
 
       <!-- Lista de Hermanos -->
       <div id="modal-seat-people-list" class="no-scrollbar" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
 
-      <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; font-size: 9.5px; color: #94a3b8; flex-shrink: 0;">
-        <div style="display: flex; align-items: center; gap: 6px;">
-          <span>💡 Enter o Sentar avanza a la siguiente</span>
-          <button onclick="disableCurrentSeatFromModal()" class="btn btn-dark" style="padding: 2px 6px; font-size: 9px; color: #f87171;" title="Elimina esta silla específica">🚫 Quitar Silla</button>
+      <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; font-size: 10px; color: #94a3b8; flex-shrink: 0; gap: 6px;">
+        <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: #cbd5e1;">
+          <input type="checkbox" id="chk-auto-advance-seat" style="width: 15px; height: 15px; accent-color: #4f46e5;">
+          Avanzar silla automática
+        </label>
+        <div style="display: flex; gap: 5px;">
+          <button onclick="closeModal('modal-seat'); openEditMemberModal(null)" class="btn btn-dark" style="padding: 4px 8px; font-size: 10px;">+ Nuevo</button>
         </div>
-        <button onclick="closeModal('modal-seat'); openEditMemberModal(null)" class="btn btn-dark" style="padding: 2px 6px; font-size: 9px;">+ Nuevo</button>
       </div>
 
+    </div>
+  </div>
+
+  <!-- MODAL: CONEXIÓN RÁPIDA A ZOOM (MULTI-SELECCIÓN) -->
+  <div id="modal-quick-zoom" class="modal-overlay hidden" onclick="if(event.target===this) closeModal('modal-quick-zoom')">
+    <div class="modal-sheet modal-sheet-mobile">
+      <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e293b; padding-bottom: 8px; margin-bottom: 8px; flex-shrink: 0;">
+        <div>
+          <h3 style="font-size: 13px; font-weight: 800; color: #fff;">📹 Conectar Personas en Zoom</h3>
+          <p style="font-size: 10px; color: #93c5fd;">Toca para conectar o desconectar (puedes marcar varios seguidos)</p>
+        </div>
+        <button onclick="closeModal('modal-quick-zoom')" class="btn btn-emerald" style="padding: 5px 10px; font-size: 11px;">✓ Listo</button>
+      </div>
+      <div style="position: relative; margin-bottom: 8px; flex-shrink: 0;">
+        <input type="text" id="quick-zoom-search-input" oninput="window.renderQuickZoomList(this.value)" placeholder="Buscar por nombre, familia o alias Zoom..." style="width: 100%; padding: 8px 10px 8px 28px; font-size: 12.5px; background-color: #020617; border: 2px solid #2563eb; border-radius: 10px; color: #fff; outline: none;">
+        <span style="position: absolute; left: 9px; top: 9px; color: #60a5fa; font-size: 12px;">🔍</span>
+      </div>
+      <div id="quick-zoom-people-results" class="no-scrollbar" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
     </div>
   </div>
 
@@ -711,6 +930,54 @@
 
     let hallZoomScale = 1.0;
     let isDesignModeActive = false;
+    let isFamilyGroupView = true;
+    let isRestructureMode = false;
+    let placementMemberId = null;
+    let dragState = null;
+    let suppressNextChairClick = false;
+
+    const GROUP_COLOR_MAP = {
+      "Grupo 1": { bg: "#0284c7", border: "#38bdf8", color: "#ffffff" },
+      "Grupo 2": { bg: "#059669", border: "#34d399", color: "#ffffff" },
+      "Grupo 3": { bg: "#d97706", border: "#fde68a", color: "#ffffff" },
+      "Grupo 4": { bg: "#9333ea", border: "#c084fc", color: "#ffffff" },
+      "Grupo 5": { bg: "#db2777", border: "#f472b6", color: "#ffffff" },
+      "Visitante": { bg: "#475569", border: "#94a3b8", color: "#ffffff" },
+      "Menor": { bg: "#0d9488", border: "#5eead4", color: "#ffffff" }
+    };
+
+    function isTouchDevice() {
+      return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth < 900);
+    }
+
+    function updateMobileMetaSummary() {
+      const btn = document.getElementById("mobile-meta-summary");
+      if (!btn) return;
+      const d = document.getElementById("meeting-date-input")?.value || "";
+      const t = document.getElementById("meeting-type-select")?.value || "";
+      const shortT = t.includes("Fin") ? "Fin sem" : "Entre sem";
+      const shortD = d ? d.slice(5) : "";
+      btn.innerText = `📅 ${shortD} • ${shortT} ▾`;
+    }
+
+    window.toggleMobileMeta = function() {
+      const box = document.getElementById("meeting-meta-controls");
+      if (box) box.classList.toggle("open");
+    };
+
+    window.fitHallToScreen = function() {
+      const floor = document.getElementById("hall-scroll-container");
+      const wrapper = document.getElementById("hall-scalable-wrapper");
+      if (!floor || !wrapper) return;
+      wrapper.style.transform = "scale(1)";
+      const contentW = wrapper.scrollWidth || 500;
+      const availW = Math.max(260, floor.clientWidth - 20);
+      const scale = Math.max(0.55, Math.min(1.15, availW / contentW));
+      hallZoomScale = Number(scale.toFixed(2));
+      wrapper.style.transform = `scale(${hallZoomScale})`;
+      const txt = document.getElementById("zoom-lvl-txt");
+      if (txt) txt.innerText = `${Math.round(hallZoomScale * 100)}%`;
+    };
 
     function cleanStr(str) {
       if (!str) return "";
@@ -1016,6 +1283,7 @@
         }
 
         renderHall();
+        renderUnseatedTray();
         renderDirectory();
         renderZoom();
         renderDBTable();
@@ -1069,19 +1337,25 @@
       Storage.loadMeetingSession(initialMeetingId);
 
       populateHogarDropdown();
+      updateMobileMetaSummary();
       refreshUI();
       initFirestoreRealtime();
       bindKeyboardShortcuts();
 
-      if (window.innerWidth < 900) switchMobileView("hall");
+      if (window.innerWidth < 900) {
+        switchMobileView("hall");
+        setTimeout(() => window.fitHallToScreen(), 120);
+      }
     }
 
     function refreshUI() {
       renderHall();
+      renderUnseatedTray();
       renderDirectory();
       renderZoom();
       renderDBTable();
       updateCounters();
+      updateMobileMetaSummary();
       Storage.saveMeetingSession();
     }
 
@@ -1333,6 +1607,247 @@
       }
     }
 
+    function formatSeatShort(seatId) {
+      if (!seatId) return "";
+      if (seatId.startsWith("MAIN-")) {
+        const p = seatId.split("-");
+        return `F${p[2].replace("R","")}-${p[1]==='L'?'I':'D'}${p[3].replace("S","")}`;
+      }
+      if (seatId.startsWith("SEC-")) return `S2-${seatId.replace("SEC-S","")}`;
+      if (seatId.startsWith("MIC-")) return seatId;
+      if (seatId.startsWith("USHER-")) return `Acom${seatId.split("-")[1]}`;
+      if (seatId.startsWith("BOOTH-")) return `Son${seatId.split("-")[1]}`;
+      return seatId;
+    }
+
+    // MODO UBICAR / MOVER CON UN TOQUE
+    window.startPlacementMode = function(memberId, switchToHall) {
+      if (placementMemberId === memberId) {
+        window.cancelPlacementMode();
+        return;
+      }
+      const m = members.find(x => x.id === memberId);
+      if (!m) return;
+      placementMemberId = memberId;
+      document.body.classList.add("placement-active");
+      const banner = document.getElementById("move-mode-banner");
+      const txt = document.getElementById("move-mode-text");
+      if (txt) txt.innerText = `🖐️ Toca una silla para ubicar a ${m.shortName || m.name}`;
+      if (banner) banner.classList.remove("hidden");
+      if (switchToHall && window.innerWidth < 900) {
+        window.switchMobileView("hall");
+      }
+      renderHall();
+      renderUnseatedTray();
+    };
+
+    window.cancelPlacementMode = function() {
+      placementMemberId = null;
+      document.body.classList.remove("placement-active");
+      const banner = document.getElementById("move-mode-banner");
+      if (banner) banner.classList.add("hidden");
+      renderHall();
+      renderUnseatedTray();
+    };
+
+    function placeOrSwapMemberInSeat(memberId, targetSeatId, targetSeatType) {
+      const movingPerson = members.find(m => m.id === memberId);
+      if (!movingPerson) return;
+
+      const prevSeatId = movingPerson.seatId;
+      const prevLocation = movingPerson.location;
+      if (prevSeatId === targetSeatId) return;
+
+      const existingOccupant = members.find(m => m.seatId === targetSeatId && m.id !== memberId);
+      if (existingOccupant) {
+        if (prevSeatId) {
+          // Intercambiar puestos entre ambos
+          existingOccupant.seatId = prevSeatId;
+          existingOccupant.location = prevLocation || "main";
+          showToast(`🔄 ${movingPerson.shortName || movingPerson.name} ↔ ${existingOccupant.shortName || existingOccupant.name}`);
+        } else {
+          // Quien estaba en la silla pasa a "Presente en Salón (sin silla)"
+          existingOccupant.seatId = null;
+          existingOccupant.location = existingOccupant.location || "main";
+          showToast(`🪑 ${movingPerson.shortName || movingPerson.name} ubicado en ${formatSeatShort(targetSeatId)}`);
+        }
+      } else {
+        showToast(`🪑 ${movingPerson.shortName || movingPerson.name} → ${formatSeatShort(targetSeatId)}`);
+      }
+
+      movingPerson.location = targetSeatType;
+      movingPerson.seatId = targetSeatId;
+      movingPerson.zoomConnId = null;
+
+      placementMemberId = null;
+      document.body.classList.remove("placement-active");
+      document.getElementById("move-mode-banner")?.classList.add("hidden");
+      refreshUI();
+    }
+
+    // MOTOR DE ARRASTRE TÁCTIL Y CON MOUSE (POINTER EVENTS)
+    function cleanupDrag() {
+      if (!dragState) return;
+      if (dragState.longPressTimer) clearTimeout(dragState.longPressTimer);
+      if (dragState.ghostEl) dragState.ghostEl.remove();
+      if (dragState.hoveredSeatEl) dragState.hoveredSeatEl.classList.remove("chair-drop-target");
+      document.body.style.userSelect = "";
+      dragState = null;
+    }
+
+    function activateDragVisual(clientX, clientY) {
+      if (!dragState || dragState.active) return;
+      const m = members.find(x => x.id === dragState.memberId);
+      if (!m) { cleanupDrag(); return; }
+      dragState.active = true;
+      suppressNextChairClick = true;
+      if (navigator.vibrate) navigator.vibrate(18);
+      document.body.style.userSelect = "none";
+
+      const ghost = document.createElement("div");
+      ghost.className = "drag-ghost";
+      ghost.innerText = `🖐️ ${m.shortName || m.name}`;
+      ghost.style.left = `${clientX}px`;
+      ghost.style.top = `${clientY}px`;
+      document.body.appendChild(ghost);
+      dragState.ghostEl = ghost;
+    }
+
+    function attachPointerDrag(el, memberId, sourceSeatId, isChip) {
+      el.addEventListener("pointerdown", (e) => {
+        if (isDesignModeActive) return;
+        if (e.button !== undefined && e.button !== 0) return;
+
+        cleanupDrag();
+        dragState = {
+          pointerId: e.pointerId,
+          memberId,
+          sourceSeatId: sourceSeatId || null,
+          isChip: !!isChip,
+          startX: e.clientX,
+          startY: e.clientY,
+          active: false,
+          ghostEl: null,
+          hoveredSeatEl: null,
+          longPressTimer: null
+        };
+
+        if (!isChip && e.pointerType === "touch") {
+          // En silla ocupada con dedo: mantener 190ms para arrastrar (permite scroll normal)
+          dragState.longPressTimer = setTimeout(() => {
+            if (dragState && !dragState.active) {
+              activateDragVisual(dragState.startX, dragState.startY);
+            }
+          }, 190);
+        }
+      }, { passive: true });
+    }
+
+    window.addEventListener("pointermove", (e) => {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      const dx = e.clientX - dragState.startX;
+      const dy = e.clientY - dragState.startY;
+      const dist = Math.hypot(dx, dy);
+
+      if (!dragState.active) {
+        if (dragState.isChip && dist > 8) {
+          activateDragVisual(e.clientX, e.clientY);
+        } else if (!dragState.isChip && e.pointerType !== "touch" && dist > 6) {
+          activateDragVisual(e.clientX, e.clientY);
+        } else if (!dragState.isChip && e.pointerType === "touch" && dist > 12) {
+          // El usuario está haciendo scroll del mapa, cancelar long-press
+          cleanupDrag();
+          return;
+        }
+      }
+
+      if (dragState && dragState.active) {
+        if (e.cancelable) e.preventDefault();
+        if (dragState.ghostEl) {
+          dragState.ghostEl.style.left = `${e.clientX}px`;
+          dragState.ghostEl.style.top = `${e.clientY}px`;
+        }
+        const under = document.elementFromPoint(e.clientX, e.clientY);
+        const seatEl = under ? under.closest(".chair-seat[data-seat-id]") : null;
+        if (dragState.hoveredSeatEl && dragState.hoveredSeatEl !== seatEl) {
+          dragState.hoveredSeatEl.classList.remove("chair-drop-target");
+        }
+        if (seatEl && seatEl.dataset.seatId !== dragState.sourceSeatId) {
+          seatEl.classList.add("chair-drop-target");
+          dragState.hoveredSeatEl = seatEl;
+        } else {
+          dragState.hoveredSeatEl = null;
+        }
+      }
+    }, { passive: false });
+
+    window.addEventListener("pointerup", (e) => {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+      const wasActive = dragState.active;
+      const memberId = dragState.memberId;
+      const targetEl = dragState.hoveredSeatEl;
+      cleanupDrag();
+
+      if (wasActive) {
+        if (targetEl && targetEl.dataset.seatId) {
+          placeOrSwapMemberInSeat(memberId, targetEl.dataset.seatId, targetEl.dataset.seatType || "main");
+        }
+        setTimeout(() => { suppressNextChairClick = false; }, 120);
+      }
+    });
+
+    window.addEventListener("pointercancel", () => {
+      cleanupDrag();
+      suppressNextChairClick = false;
+    });
+
+    // BANDEJA DE PRESENTES EN SALÓN SIN SILLA EXACTA
+    function renderUnseatedTray() {
+      const wrap = document.getElementById("unseated-tray-wrap");
+      const chipsBox = document.getElementById("unseated-tray-chips");
+      const cntEl = document.getElementById("unseated-tray-count");
+      const badgeHall = document.getElementById("badge-unseated-hall");
+      if (!wrap || !chipsBox) return;
+
+      const unseated = members.filter(m => m.location && m.location !== "zoom" && !m.seatId);
+      if (cntEl) cntEl.innerText = unseated.length;
+
+      if (badgeHall) {
+        if (unseated.length > 0) {
+          badgeHall.innerText = unseated.length;
+          badgeHall.classList.remove("hidden");
+        } else {
+          badgeHall.classList.add("hidden");
+        }
+      }
+
+      if (unseated.length === 0) {
+        wrap.classList.add("hidden");
+        chipsBox.innerHTML = "";
+        return;
+      }
+
+      wrap.classList.remove("hidden");
+      chipsBox.innerHTML = "";
+
+      unseated.forEach(m => {
+        const c = GROUP_COLOR_MAP[m.group] || { bg: "#4f46e5", border: "#818cf8" };
+        const chip = document.createElement("div");
+        chip.className = `unseated-chip ${placementMemberId === m.id ? "selected" : ""}`;
+        chip.innerHTML = `
+          <span style="width: 8px; height: 8px; border-radius: 50%; background-color: ${c.bg}; border: 1px solid ${c.border}; display: inline-block;"></span>
+          <span>${m.shortName || m.name}</span>
+        `;
+        chip.onclick = (e) => {
+          e.stopPropagation();
+          if (suppressNextChairClick) return;
+          window.startPlacementMode(m.id, false);
+        };
+        attachPointerDrag(chip, m.id, null, true);
+        chipsBox.appendChild(chip);
+      });
+    }
+
     function createChair(seatId, label, type, isDisabled) {
       const el = document.createElement("div");
       el.id = seatId;
@@ -1355,46 +1870,126 @@
         return el;
       }
 
+      el.dataset.seatId = seatId;
+      el.dataset.seatType = type;
+
       const occupant = members.find(a => a.seatId === seatId);
-      const colorMap = {
-        "Grupo 1": { bg: "#0284c7", border: "#38bdf8", color: "#ffffff" },
-        "Grupo 2": { bg: "#059669", border: "#34d399", color: "#ffffff" },
-        "Grupo 3": { bg: "#d97706", border: "#fde68a", color: "#ffffff" },
-        "Grupo 4": { bg: "#9333ea", border: "#c084fc", color: "#ffffff" },
-        "Grupo 5": { bg: "#db2777", border: "#f472b6", color: "#ffffff" },
-        "Visitante": { bg: "#475569", border: "#94a3b8", color: "#ffffff" },
-        "Menor": { bg: "#0d9488", border: "#5eead4", color: "#ffffff" }
-      };
 
       if (occupant) {
-        const c = colorMap[occupant.group] || { bg: "#4f46e5", border: "#818cf8", color: "#ffffff" };
-        el.className = "chair-seat";
+        const c = GROUP_COLOR_MAP[occupant.group] || { bg: "#4f46e5", border: "#818cf8", color: "#ffffff" };
+        el.className = `chair-seat ${placementMemberId === occupant.id ? "chair-selected-source" : ""}`;
         el.style.backgroundColor = c.bg;
         el.style.borderColor = c.border;
         el.style.color = c.color;
         const shortName = (occupant.shortName || occupant.name).split(" ")[0];
         el.innerHTML = `
-          <span style="font-size: 8.5px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.1;">${shortName}</span>
-          <span style="font-size: 7px; opacity: 0.85; text-transform: uppercase;">${occupant.role.split(',')[0]}</span>
-          ${isDesignModeActive ? `<span style="position: absolute; top: -4px; right: -4px; background-color: #ef4444; color: #fff; width: 14px; height: 14px; border-radius: 50%; font-size: 9px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.4);">✕</span>` : ''}
+          <span style="font-size: 9px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.1; padding: 0 2px;">${shortName}</span>
+          <span style="font-size: 7px; opacity: 0.9; text-transform: uppercase;">${occupant.role.split(',')[0]}</span>
+          ${isDesignModeActive ? `<span style="position: absolute; top: -4px; right: -4px; background-color: #ef4444; color: #fff; width: 15px; height: 15px; border-radius: 50%; font-size: 9px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.4);">✕</span>` : ''}
         `;
+        attachPointerDrag(el, occupant.id, seatId, false);
       } else {
         el.className = "chair-seat chair-vacant";
         el.innerHTML = `
-          <span style="font-size: 11px; opacity: 0.4;">🪑</span>
+          <span style="font-size: 11px; opacity: 0.45;">🪑</span>
           <span style="font-size: 7.5px; font-family: monospace; font-weight: 800; color: #64748b;">${label}</span>
-          ${isDesignModeActive ? `<span style="position: absolute; top: -4px; right: -4px; background-color: #ef4444; color: #fff; width: 14px; height: 14px; border-radius: 50%; font-size: 9px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.4);">✕</span>` : ''}
+          ${isDesignModeActive ? `<span style="position: absolute; top: -4px; right: -4px; background-color: #ef4444; color: #fff; width: 15px; height: 15px; border-radius: 50%; font-size: 9px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.4);">✕</span>` : ''}
         `;
       }
 
       el.onclick = (e) => {
         e.stopPropagation();
-        if (isDesignModeActive) window.toggleDisableChair(seatId);
-        else openSeatModal(seatId, label, type, occupant);
+        if (suppressNextChairClick) return;
+        if (isDesignModeActive) {
+          window.toggleDisableChair(seatId);
+          return;
+        }
+        if (placementMemberId) {
+          placeOrSwapMemberInSeat(placementMemberId, seatId, type);
+          return;
+        }
+        openSeatModal(seatId, label, type, occupant);
       };
 
       return el;
     }
+
+    // PASE DE LISTA RÁPIDO (EN SALÓN SIN SILLA + FAMILIAS + VISITANTE RÁPIDO)
+    window.markPresentUnseated = function(id, loc = "main") {
+      const p = members.find(a => a.id === id);
+      if (!p) return;
+      p.location = loc;
+      p.seatId = null;
+      p.zoomConnId = null;
+      refreshUI();
+      showToast(`✓ ${p.shortName || p.name} marcado en Salón`);
+    };
+
+    window.markFamilyPresent = function(hogarId, loc = "main") {
+      const famMembers = members.filter(m => m.hogarId === hogarId && !m.location);
+      if (famMembers.length === 0) {
+        showToast("Toda la familia ya está registrada.");
+        return;
+      }
+      famMembers.forEach(m => {
+        m.location = loc;
+        m.seatId = null;
+        m.zoomConnId = null;
+      });
+      refreshUI();
+      showToast(`✓ Familia marcada (${famMembers.length}) en ${loc === "zoom" ? "Zoom" : "Salón"}`);
+    };
+
+    window.toggleFamilyGroupView = function() {
+      isFamilyGroupView = !isFamilyGroupView;
+      const btn = document.getElementById("btn-toggle-fam-view");
+      if (btn) {
+        btn.className = isFamilyGroupView ? "btn btn-teal" : "btn btn-dark";
+        btn.innerText = isFamilyGroupView ? "👨‍👩‍👧 Familias" : "👤 Lista";
+      }
+      renderDirectory();
+    };
+
+    window.toggleQuickVisitorBar = function() {
+      const bar = document.getElementById("quick-visitor-bar");
+      if (!bar) return;
+      bar.classList.toggle("hidden");
+      if (!bar.classList.contains("hidden")) {
+        setTimeout(() => document.getElementById("quick-visitor-name")?.focus(), 50);
+      }
+    };
+
+    window.addQuickVisitor = function(loc = "main") {
+      const input = document.getElementById("quick-visitor-name");
+      const rawName = (input?.value || "").trim();
+      if (!rawName) return;
+
+      const parts = rawName.split(/\s+/);
+      const famName = parts.length > 1 ? parts[parts.length - 1] : "Visitante";
+      const newMember = {
+        id: "P" + String(Date.now()).slice(-5),
+        name: rawName,
+        shortName: rawName,
+        hogarId: "H_VIS_" + famName.toUpperCase().replace(/[^A-Z0-9]/g, "_"),
+        family: famName,
+        familyRole: "Visitante",
+        group: "Visitante",
+        role: "Visitante",
+        aliasZoom: "",
+        aliasWhatsApp: "",
+        device: "",
+        location: loc,
+        seatId: null,
+        zoomConnId: null
+      };
+
+      members.push(newMember);
+      Storage.saveMasterDirectory();
+      if (input) input.value = "";
+      document.getElementById("quick-visitor-bar")?.classList.add("hidden");
+      refreshUI();
+      showToast(`✓ Visitante "${rawName}" agregado en ${loc === "zoom" ? "Zoom" : "Salón"}`);
+    };
 
     // DIRECTORIO LATERAL CON BÚSQUEDA INSTANTÁNEA
     window.filterDirectory = function(val) {
@@ -1409,6 +2004,48 @@
       if (input) input.value = "";
       window.filterDirectory("");
     };
+
+    function createDirectoryPersonRow(a) {
+      const isPlaced = !!a.location;
+      const isUnseatedHall = isPlaced && a.location !== "zoom" && !a.seatId;
+      const item = document.createElement("div");
+      item.style.padding = "8px 10px";
+      item.style.borderRadius = "10px";
+      item.style.border = isUnseatedHall ? "1px solid #d97706" : "1px solid #1e293b";
+      item.style.display = "flex";
+      item.style.alignItems = "center";
+      item.style.justifyContent = "space-between";
+      item.style.gap = "6px";
+      item.style.fontSize = "12px";
+      item.style.backgroundColor = isPlaced ? "rgba(2, 6, 23, 0.72)" : "#020617";
+
+      let locBadge = "";
+      if (a.location === "zoom") {
+        locBadge = `<span style="font-size: 9.5px; font-weight: 800; padding: 3px 6px; border-radius: 6px; background-color: #172554; color: #60a5fa; border: 1px solid #1d4ed8;">Zoom</span>`;
+      } else if (isUnseatedHall) {
+        locBadge = `<button onclick="startPlacementMode('${a.id}', true)" class="btn btn-amber" style="padding: 4px 7px; font-size: 10px;" title="Toca para elegir su silla en el mapa">🪑 Ubicar</button>`;
+      } else if (a.location) {
+        locBadge = `<span style="font-size: 9.5px; font-weight: 800; padding: 3px 6px; border-radius: 6px; background-color: #082f49; color: #38bdf8; border: 1px solid #0284c7;">${formatSeatShort(a.seatId)}</span>`;
+      }
+
+      item.innerHTML = `
+        <div style="min-width: 0; flex: 1; cursor: pointer;" onclick="editMemberModal('${a.id}')">
+          <div style="font-weight: 700; color: ${isPlaced ? '#94a3b8' : '#fff'}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${a.shortName || a.name}</div>
+          <div style="font-size: 9.5px; color: #64748b;">${a.family} • <span style="color: #a5b4fc; font-weight: 600;">${a.group}</span> ${isUnseatedHall ? '• <span style="color:#fbbf24;">En Salón (sin silla)</span>' : ''}</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+          <button onclick="editMemberModal('${a.id}')" class="btn btn-dark" style="padding: 5px 7px; font-size: 10px;" title="Editar datos">✏️</button>
+          ${isPlaced ? `
+            ${locBadge}
+            <button onclick="unseatPerson('${a.id}')" class="btn btn-rose" style="padding: 5px 7px; font-size: 10px;" title="Quitar asistencia">✕</button>
+          ` : `
+            <button onclick="markPresentUnseated('${a.id}', 'main')" class="btn btn-indigo" style="padding: 6px 9px; font-size: 10.5px;">✓ Salón</button>
+            <button onclick="quickAddZoomPerson('${a.id}')" class="btn btn-emerald" style="padding: 6px 8px; font-size: 10.5px;" title="Marcar en Zoom">📹</button>
+          `}
+        </div>
+      `;
+      return item;
+    }
 
     function renderDirectory() {
       const container = document.getElementById("directory-list-container");
@@ -1442,46 +2079,65 @@
       });
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div style="padding: 20px; text-align: center; color: #64748b; font-size: 11px;">Sin coincidencias para "${currentSearchTerm}"</div>`;
+        container.innerHTML = `<div style="padding: 20px; text-align: center; color: #64748b; font-size: 11.5px;">Sin coincidencias para "${currentSearchTerm}"</div>`;
         return;
       }
 
-      filtered.forEach(a => {
-        const isPlaced = !!a.location;
-        const item = document.createElement("div");
-        item.style.padding = "7px 9px";
-        item.style.borderRadius = "10px";
-        item.style.border = "1px solid #1e293b";
-        item.style.display = "flex";
-        item.style.alignItems = "center";
-        item.style.justifyContent = "space-between";
-        item.style.fontSize = "11px";
-        item.style.backgroundColor = isPlaced ? "rgba(2, 6, 23, 0.6)" : "#020617";
-        if (isPlaced) item.style.opacity = "0.7";
+      if (isFamilyGroupView && !isSearching) {
+        const grouped = {};
+        filtered.forEach(m => {
+          const key = m.hogarId || m.id;
+          if (!grouped[key]) grouped[key] = { hogarId: key, family: m.family || "Individual", group: m.group, items: [] };
+          grouped[key].items.push(m);
+        });
 
-        let locBadge = "";
-        if (a.location === "main") locBadge = `<span style="font-size: 8px; padding: 1px 4px; border-radius: 4px; background-color: #082f49; color: #38bdf8; border: 1px solid #0284c7;">Pral</span>`;
-        if (a.location === "sec") locBadge = `<span style="font-size: 8px; padding: 1px 4px; border-radius: 4px; background-color: #134e4a; color: #2dd4bf; border: 1px solid #0f766e;">Sala 2</span>`;
-        if (a.location === "zoom") locBadge = `<span style="font-size: 8px; padding: 1px 4px; border-radius: 4px; background-color: #172554; color: #60a5fa; border: 1px solid #1d4ed8;">Zoom</span>`;
+        Object.values(grouped).forEach(fam => {
+          if (fam.items.length === 1) {
+            container.appendChild(createDirectoryPersonRow(fam.items[0]));
+            return;
+          }
 
-        item.innerHTML = `
-          <div style="min-width: 0; flex: 1; padding-right: 6px; cursor: pointer;" onclick="editMemberModal('${a.id}')">
-            <div style="font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${a.shortName || a.name}</div>
-            <div style="font-size: 9px; color: #94a3b8;">${a.family} • <span style="color: #a5b4fc; font-weight: 600;">${a.group}</span></div>
-          </div>
-          <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
-            <button onclick="editMemberModal('${a.id}')" class="btn btn-dark" style="padding: 2px 5px; font-size: 9px;" title="Editar datos">✏️</button>
-            ${isPlaced ? `
-              ${locBadge}
-              <button onclick="unseatPerson('${a.id}')" style="background: none; border: none; color: #94a3b8; cursor: pointer; padding: 2px;">✕</button>
-            ` : `
-              <button onclick="autoSeatNextAvailable('${a.id}')" class="btn btn-indigo" style="padding: 2px 6px; font-size: 9.5px;">+ Salón</button>
-              <button onclick="quickAddZoomPerson('${a.id}')" class="btn btn-emerald" style="padding: 2px 6px; font-size: 9.5px;">📹</button>
-            `}
-          </div>
-        `;
-        container.appendChild(item);
-      });
+          const pendingCount = fam.items.filter(m => !m.location).length;
+          const famCard = document.createElement("div");
+          famCard.style.backgroundColor = "rgba(15, 23, 42, 0.9)";
+          famCard.style.border = "1px solid #334155";
+          famCard.style.borderRadius = "12px";
+          famCard.style.padding = "7px";
+          famCard.style.display = "flex";
+          famCard.style.flexDirection = "column";
+          famCard.style.gap = "5px";
+
+          const header = document.createElement("div");
+          header.style.display = "flex";
+          header.style.alignItems = "center";
+          header.style.justifyContent = "space-between";
+          header.style.gap = "6px";
+          header.style.paddingBottom = "4px";
+          header.style.borderBottom = "1px solid #1e293b";
+
+          header.innerHTML = `
+            <div style="font-size: 11px; font-weight: 800; color: #e2e8f0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+              👨‍👩‍👧 Flia. ${fam.family} <span style="font-size: 9.5px; color: #94a3b8; font-weight: 600;">(${fam.items.length})</span>
+            </div>
+            ${pendingCount > 0 ? `
+              <div style="display: flex; gap: 4px; flex-shrink: 0;">
+                <button onclick="markFamilyPresent('${fam.hogarId}', 'main')" class="btn btn-teal" style="padding: 4px 8px; font-size: 10px;">✓ Todos Salón (${pendingCount})</button>
+                <button onclick="markFamilyPresent('${fam.hogarId}', 'zoom')" class="btn btn-sky" style="padding: 4px 7px; font-size: 10px;" title="Toda la familia en Zoom">📹</button>
+              </div>
+            ` : `<span style="font-size: 9.5px; font-weight: 800; color: #34d399;">✓ Completa</span>`}
+          `;
+          famCard.appendChild(header);
+
+          fam.items.forEach(m => {
+            famCard.appendChild(createDirectoryPersonRow(m));
+          });
+          container.appendChild(famCard);
+        });
+      } else {
+        filtered.forEach(a => {
+          container.appendChild(createDirectoryPersonRow(a));
+        });
+      }
     }
 
     function renderZoom() {
@@ -1526,10 +2182,49 @@
       });
     }
 
+    window.toggleRestructureMode = function() {
+      isRestructureMode = !isRestructureMode;
+      const btn = document.getElementById("btn-toggle-restructure");
+      const banner = document.getElementById("restructure-mode-banner");
+      if (btn) {
+        btn.className = isRestructureMode ? "btn btn-amber-active" : "btn btn-amber";
+        btn.innerText = isRestructureMode ? "✓ Terminar Reestructuración" : "⚡ Reestructurar Grupos";
+      }
+      if (banner) banner.classList.toggle("hidden", !isRestructureMode);
+      window.renderDBTable();
+    };
+
+    window.quickChangeGroup = function(memberId, newGroup) {
+      const m = members.find(x => x.id === memberId);
+      if (!m) return;
+      const applyFamily = document.getElementById("restructure-apply-family")?.checked;
+      let changedCount = 0;
+
+      if (applyFamily && m.hogarId && !m.hogarId.startsWith("H_VIS_")) {
+        members.forEach(p => {
+          if (p.hogarId === m.hogarId && p.role !== "Visitante") {
+            p.group = newGroup;
+            changedCount++;
+          }
+        });
+        const h = hogares.find(x => x.id === m.hogarId);
+        if (h) h.group = newGroup;
+      } else {
+        m.group = newGroup;
+        changedCount = 1;
+      }
+
+      Storage.saveMasterDirectory();
+      refreshUI();
+      showToast(changedCount > 1 ? `⚡ Flia. ${m.family} (${changedCount}) → ${newGroup}` : `⚡ ${m.shortName || m.name} → ${newGroup}`);
+    };
+
     window.renderDBTable = function(val) {
       const tbody = document.getElementById("db-members-table-body");
-      if (!tbody) return;
-      tbody.innerHTML = "";
+      const cardsBox = document.getElementById("db-members-cards-container");
+      if (!tbody && !cardsBox) return;
+      if (tbody) tbody.innerHTML = "";
+      if (cardsBox) cardsBox.innerHTML = "";
 
       const countEl = document.getElementById("db-members-count-txt");
       if (countEl) countEl.innerText = members.length;
@@ -1550,31 +2245,70 @@
       });
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="padding: 16px; text-align: center; color: #64748b;">Sin registros.</td></tr>`;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="padding: 16px; text-align: center; color: #64748b;">Sin registros.</td></tr>`;
+        if (cardsBox) cardsBox.innerHTML = `<div style="padding: 20px; text-align: center; color: #64748b; font-size: 12px;">Sin registros.</div>`;
         return;
       }
 
+      const groupList = ["Grupo 1", "Grupo 2", "Grupo 3", "Grupo 4", "Grupo 5"];
+
       filtered.forEach(a => {
-        const tr = document.createElement("tr");
-        tr.style.borderBottom = "1px solid #1e293b";
-        tr.innerHTML = `
-          <td style="padding: 8px 10px;">
-            <div style="font-weight: 700; color: #fff;">${a.name}</div>
-            <div style="font-size: 9px; color: #64748b;">${a.id}</div>
-          </td>
-          <td style="padding: 8px 10px; font-weight: 700; color: #a5b4fc;">${a.shortName || ''}</td>
-          <td style="padding: 8px 10px;">${a.family}</td>
-          <td style="padding: 8px 10px; text-align: center; color: #94a3b8;">${a.familyRole || 'Otro'}</td>
-          <td style="padding: 8px 10px; text-align: center; font-weight: 700; color: #38bdf8;">${a.group}</td>
-          <td style="padding: 8px 10px; text-align: center;">
-            <span style="font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 700; background-color: #1e1b4b; color: #a5b4fc; border: 1px solid #3730a3;">${a.role}</span>
-          </td>
-          <td style="padding: 8px 10px; text-align: right; white-space: nowrap;">
-            <button onclick="editMemberModal('${a.id}')" class="btn btn-indigo" style="padding: 3px 8px; font-size: 10px;">✏️ Editar</button>
-            <button onclick="deleteMemberDirect('${a.id}')" class="btn btn-rose" style="padding: 3px 8px; font-size: 10px;">🗑️ Eliminar</button>
-          </td>
-        `;
-        tbody.appendChild(tr);
+        const groupPillsHtml = isRestructureMode ? `
+          <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+            ${groupList.map((g, i) => `
+              <button onclick="quickChangeGroup('${a.id}', '${g}')" class="group-pill-btn ${a.group === g ? 'active' : ''}">G${i + 1}</button>
+            `).join("")}
+          </div>
+        ` : `<span style="font-weight: 700; color: #38bdf8;">${a.group}</span>`;
+
+        if (tbody) {
+          const tr = document.createElement("tr");
+          tr.style.borderBottom = "1px solid #1e293b";
+          tr.innerHTML = `
+            <td style="padding: 8px 10px;">
+              <div style="font-weight: 700; color: #fff;">${a.name}</div>
+              <div style="font-size: 9px; color: #64748b;">${a.id}</div>
+            </td>
+            <td style="padding: 8px 10px; font-weight: 700; color: #a5b4fc;">${a.shortName || ''}</td>
+            <td style="padding: 8px 10px;">${a.family}</td>
+            <td style="padding: 8px 10px; text-align: center; color: #94a3b8;">${a.familyRole || 'Otro'}</td>
+            <td style="padding: 8px 10px; text-align: center;">${groupPillsHtml}</td>
+            <td style="padding: 8px 10px; text-align: center;">
+              <span style="font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 700; background-color: #1e1b4b; color: #a5b4fc; border: 1px solid #3730a3;">${a.role}</span>
+            </td>
+            <td style="padding: 8px 10px; text-align: right; white-space: nowrap;">
+              <button onclick="editMemberModal('${a.id}')" class="btn btn-indigo" style="padding: 4px 8px; font-size: 10px;">✏️ Editar</button>
+              <button onclick="deleteMemberDirect('${a.id}')" class="btn btn-rose" style="padding: 4px 8px; font-size: 10px;">🗑️</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+
+        if (cardsBox) {
+          const card = document.createElement("div");
+          card.style.cssText = "background-color: #0f172a; border: 1px solid #1e293b; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px;";
+          card.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+              <div style="min-width: 0; flex: 1;">
+                <div style="font-size: 13px; font-weight: 800; color: #fff;">${a.shortName || a.name}</div>
+                <div style="font-size: 10.5px; color: #94a3b8;">${a.name}</div>
+                <div style="font-size: 10px; color: #cbd5e1; margin-top: 2px;">
+                  🏠 ${a.family} (${a.familyRole || 'Otro'}) • <span style="color: #38bdf8; font-weight: 800;">${a.group}</span> • <span style="color: #a5b4fc; font-weight: 800;">${a.role}</span>
+                </div>
+              </div>
+              <div style="display: flex; gap: 5px; flex-shrink: 0;">
+                <button onclick="editMemberModal('${a.id}')" class="btn btn-indigo" style="padding: 6px 10px; font-size: 11px;">✏️ Editar</button>
+              </div>
+            </div>
+            ${isRestructureMode ? `
+              <div style="padding-top: 6px; border-top: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                <span style="font-size: 10px; color: #fbbf24; font-weight: 700;">Grupo:</span>
+                ${groupPillsHtml}
+              </div>
+            ` : ''}
+          `;
+          cardsBox.appendChild(card);
+        }
       });
     };
 
@@ -1596,6 +2330,16 @@
       document.getElementById("cnt-sec-hall").innerText = sec;
       document.getElementById("cnt-zoom-devices").innerText = zoomConnections.length;
       document.getElementById("cnt-zoom-people").innerText = zoom;
+
+      const badgeZoom = document.getElementById("badge-zoom-tab");
+      if (badgeZoom) {
+        if (zoom > 0) {
+          badgeZoom.innerText = zoom;
+          badgeZoom.classList.remove("hidden");
+        } else {
+          badgeZoom.classList.add("hidden");
+        }
+      }
 
       document.getElementById("foot-total-members").innerText = members.length;
       document.getElementById("foot-total-placed").innerText = grand;
@@ -1671,8 +2415,10 @@
     };
 
     window.openQuickZoomModal = function() {
+      const inp = document.getElementById("quick-zoom-search-input");
+      if (inp) inp.value = "";
       window.renderQuickZoomList("");
-      document.getElementById("modal-quick-zoom").classList.remove("hidden");
+      document.getElementById("modal-quick-zoom")?.classList.remove("hidden");
     };
 
     window.renderQuickZoomList = function(val) {
@@ -1680,28 +2426,56 @@
       if (!box) return;
       box.innerHTML = "";
       const term = cleanStr(val !== undefined ? val : document.getElementById("quick-zoom-search-input")?.value);
-      const filtered = members.filter(a => !term || cleanStr(a.name).includes(term) || cleanStr(a.shortName).includes(term));
+      const filtered = members.filter(a =>
+        !term ||
+        cleanStr(a.name).includes(term) ||
+        cleanStr(a.shortName).includes(term) ||
+        cleanStr(a.family).includes(term) ||
+        cleanStr(a.aliasZoom).includes(term)
+      );
+
+      // Mostrar conectados primero cuando no hay búsqueda, o por coincidencia
+      filtered.sort((a, b) => (b.location === "zoom" ? 1 : 0) - (a.location === "zoom" ? 1 : 0));
 
       filtered.forEach(a => {
         const isZ = a.location === "zoom";
-        const btn = document.createElement("button");
-        btn.style.width = "100%; text-align: left; padding: 7px 9px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; font-size: 11px; margin-bottom: 4px; border: 1px solid #1e293b; cursor: pointer;";
-        btn.style.backgroundColor = isZ ? "rgba(23, 37, 84, 0.8)" : "#020617";
-        btn.style.color = "#fff";
+        const unseatedFam = members.filter(m => m.hogarId === a.hogarId && m.id !== a.id && m.location !== "zoom");
+        const row = document.createElement("div");
+        row.style.cssText = `width: 100%; padding: 8px 10px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; border: 1px solid ${isZ ? '#2563eb' : '#1e293b'}; background-color: ${isZ ? 'rgba(23, 37, 84, 0.85)' : '#020617'}; color: #fff;`;
 
-        btn.innerHTML = `
-          <div>
-            <div style="font-weight: 700;">${a.shortName || a.name}</div>
-            <div style="font-size: 8.5px; color: #94a3b8;">${a.family} • ${a.group}</div>
+        row.innerHTML = `
+          <div style="min-width: 0; flex: 1; cursor: pointer;">
+            <div style="font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${a.shortName || a.name}</div>
+            <div style="font-size: 9.5px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${a.family} • ${a.group}${a.aliasZoom ? ' • 💻 ' + a.aliasZoom : ''}</div>
           </div>
-          <span style="font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 800; background-color: #059669; color: #fff;">${isZ ? '✓ Conectado' : '+ Conectar'}</span>
+          <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+            ${!isZ && unseatedFam.length > 0 ? `<button class="btn btn-sky btn-zoom-fam" style="padding: 5px 7px; font-size: 10px;">+ Flia (${unseatedFam.length + 1})</button>` : ''}
+            <button class="btn ${isZ ? 'btn-emerald' : 'btn-indigo'} btn-zoom-one" style="padding: 6px 9px; font-size: 10.5px;">${isZ ? '✓ En Zoom' : '+ Zoom'}</button>
+          </div>
         `;
-        btn.onclick = () => {
+
+        const toggleOne = () => {
           if (isZ) window.unseatPerson(a.id);
           else window.quickAddZoomPerson(a.id);
           window.renderQuickZoomList(term);
         };
-        box.appendChild(btn);
+        row.firstElementChild.onclick = toggleOne;
+        row.querySelector(".btn-zoom-one").onclick = toggleOne;
+
+        const famBtn = row.querySelector(".btn-zoom-fam");
+        if (famBtn) {
+          famBtn.onclick = (e) => {
+            e.stopPropagation();
+            [a, ...unseatedFam].forEach(m => {
+              m.location = "zoom";
+              m.seatId = null;
+            });
+            refreshUI();
+            showToast(`📹 Flia. ${a.family} conectada a Zoom`);
+            window.renderQuickZoomList(term);
+          };
+        }
+        box.appendChild(row);
       });
     };
 
@@ -1832,7 +2606,7 @@
       return null;
     }
 
-    // APERTURA DEL MODAL BLINDADA (CON BOTÓN EDITAR)
+    // APERTURA DEL MODAL BLINDADA (CON MOVER + EDITAR + SIN TECLADO FORZADO EN MÓVIL)
     function openSeatModal(seatId, label, type, occupant) {
       selectedSeatId = seatId;
       selectedSeatType = type;
@@ -1858,7 +2632,7 @@
       const subtitle = document.getElementById("modal-seat-subtitle");
 
       if (occupant) {
-        if (subtitle) subtitle.innerText = "Puesto actualmente ocupado";
+        if (subtitle) subtitle.innerText = "Puesto ocupado • También puedes mantener presionada la silla para arrastrar";
         if (occName) occName.innerText = occupant.name;
         if (occDetails) occDetails.innerText = `${occupant.shortName ? occupant.shortName + ' • ' : ''}${occupant.family} (${occupant.familyRole || 'Familiar'}) • ${occupant.group}`;
 
@@ -1866,6 +2640,14 @@
           occBadge.innerText = occupant.role;
           occBadge.style.backgroundColor = occupant.role === "Menor" ? "#042f2e" : occupant.role === "Visitante" ? "#1e293b" : "#1e1b4b";
           occBadge.style.color = occupant.role === "Menor" ? "#5eead4" : occupant.role === "Visitante" ? "#cbd5e1" : "#a5b4fc";
+        }
+
+        const moveBtn = document.getElementById("modal-occ-btn-move");
+        if (moveBtn) {
+          moveBtn.onclick = () => {
+            closeModal("modal-seat");
+            window.startPlacementMode(occupant.id, false);
+          };
         }
 
         const editBtn = document.getElementById("modal-occ-btn-edit");
@@ -1883,19 +2665,32 @@
           };
         }
 
+        const unseatOnlyBtn = document.getElementById("modal-occ-btn-unseat-only");
+        if (unseatOnlyBtn) {
+          unseatOnlyBtn.onclick = () => {
+            occupant.seatId = null;
+            occupant.location = "main";
+            closeModal("modal-seat");
+            refreshUI();
+            showToast(`${occupant.shortName || occupant.name} sigue en Salón (sin silla)`);
+          };
+        }
+
         if (occCard) occCard.style.display = "block";
       } else {
-        if (subtitle) subtitle.innerText = "Escribe y pulsa Enter para sentar y avanzar de una vez";
+        if (subtitle) subtitle.innerText = "Toca una persona o familia (los marcados sin silla salen primero)";
         if (occCard) occCard.style.display = "none";
       }
 
       window.renderSeatList("");
       const modal = document.getElementById("modal-seat");
       if (modal) modal.classList.remove("hidden");
-      setTimeout(() => searchInput?.focus(), 60);
+      if (!isTouchDevice() && !occupant) {
+        setTimeout(() => searchInput?.focus(), 60);
+      }
     }
 
-    // MODAL DE ASIGNACIÓN: FILTRA, RESALTA LA MEJOR OPCIÓN Y PERMITE ENTER RÁPIDO
+    // MODAL DE ASIGNACIÓN: PRIORIZA PRESENTES SIN SILLA Y BOTONES TÁCTILES GRANDES
     window.renderSeatList = function(val) {
       const box = document.getElementById("modal-seat-people-list");
       if (!box) return;
@@ -1903,13 +2698,20 @@
       const term = cleanStr(val !== undefined ? val : document.getElementById("modal-seat-search")?.value);
       
       const filtered = members.filter(a => {
-        if (!term) return !a.location;
+        if (!term) return !a.location || (a.location !== "zoom" && !a.seatId);
         return cleanStr(a.name).includes(term) || cleanStr(a.shortName).includes(term) || cleanStr(a.family).includes(term) || cleanStr(a.aliasZoom).includes(term);
+      });
+
+      // Priorizar a quienes ya fueron marcados "En Salón (sin silla)" arriba de la lista
+      filtered.sort((a, b) => {
+        const aWait = (a.location && a.location !== "zoom" && !a.seatId) ? 1 : 0;
+        const bWait = (b.location && b.location !== "zoom" && !b.seatId) ? 1 : 0;
+        return bWait - aWait;
       });
 
       if (filtered.length === 0) {
         highlightedCandidateId = null;
-        box.innerHTML = `<div style="padding: 16px; text-align: center; color: #64748b; font-size: 11px;">Sin coincidencias para "${term}"</div>`;
+        box.innerHTML = `<div style="padding: 16px; text-align: center; color: #64748b; font-size: 11.5px;">Sin coincidencias para "${term}"</div>`;
         return;
       }
 
@@ -1917,52 +2719,53 @@
 
       filtered.forEach((a, idx) => {
         const isTopPick = idx === 0 && term.length > 0;
+        const isWaitingSeat = !!(a.location && a.location !== "zoom" && !a.seatId);
+        const isPlacedInSeat = !!(a.location && a.seatId);
+        const isZoom = a.location === "zoom";
         const card = document.createElement("div");
-        const isCurrentSeat = a.seatId === selectedSeatId;
-        const isPlaced = !!a.location;
 
-        card.style.padding = "6px 8px";
+        card.style.padding = "8px 9px";
         card.style.borderRadius = "10px";
         card.style.display = "flex";
         card.style.alignItems = "center";
         card.style.justifyContent = "space-between";
         card.style.gap = "6px";
-        card.style.fontSize = "11px";
-        card.style.border = isTopPick ? "2px solid #6366f1" : "1px solid #1e293b";
-        card.style.backgroundColor = isTopPick ? "#1e1b4b" : (isPlaced ? "rgba(2, 6, 23, 0.6)" : "#020617");
-        if (isPlaced) card.style.opacity = "0.7";
+        card.style.fontSize = "11.5px";
+        card.style.border = isTopPick ? "2px solid #6366f1" : (isWaitingSeat ? "1.5px solid #d97706" : "1px solid #1e293b");
+        card.style.backgroundColor = isTopPick ? "#1e1b4b" : (isWaitingSeat ? "rgba(120, 53, 15, 0.25)" : (isPlacedInSeat || isZoom ? "rgba(2, 6, 23, 0.6)" : "#020617"));
+        if (isPlacedInSeat || isZoom) card.style.opacity = "0.75";
 
-        const unseatedFamily = members.filter(m => m.hogarId === a.hogarId && m.id !== a.id && !m.location);
+        const unseatedFamily = members.filter(m => m.hogarId === a.hogarId && m.id !== a.id && (!m.location || (m.location !== "zoom" && !m.seatId)));
         const hasFamily = unseatedFamily.length > 0;
 
         let locBadge = "";
-        if (a.location === "main") locBadge = `<span style="font-size: 7.5px; padding: 1px 4px; border-radius: 4px; background-color: #082f49; color: #38bdf8;">En Salón</span>`;
-        if (a.location === "sec") locBadge = `<span style="font-size: 7.5px; padding: 1px 4px; border-radius: 4px; background-color: #134e4a; color: #2dd4bf;">Sala 2</span>`;
-        if (a.location === "zoom") locBadge = `<span style="font-size: 7.5px; padding: 1px 4px; border-radius: 4px; background-color: #172554; color: #60a5fa;">Zoom</span>`;
+        if (isWaitingSeat) locBadge = `<span style="font-size: 8.5px; padding: 1px 5px; border-radius: 4px; background-color: #78350f; color: #fde68a; font-weight: 800;">En Salón • sin silla</span>`;
+        else if (isPlacedInSeat) locBadge = `<span style="font-size: 8.5px; padding: 1px 5px; border-radius: 4px; background-color: #082f49; color: #38bdf8;">${formatSeatShort(a.seatId)}</span>`;
+        else if (isZoom) locBadge = `<span style="font-size: 8.5px; padding: 1px 5px; border-radius: 4px; background-color: #172554; color: #60a5fa;">Zoom</span>`;
 
         card.innerHTML = `
-          <div style="min-width: 0; flex: 1; cursor: pointer;" onclick="seatSinglePerson('${a.id}', true)">
-            <div style="display: flex; align-items: center; gap: 4px;">
+          <div style="min-width: 0; flex: 1; cursor: pointer;" onclick="seatSinglePerson('${a.id}')">
+            <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
               ${isTopPick ? '<span style="color: #fbbf24; font-weight: 900;">↵</span>' : ''}
               <strong style="color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${a.shortName || a.name}</strong>
-              <span style="font-size: 8px; padding: 1px 4px; border-radius: 3px; font-weight: 800; background-color: #1e293b; color: #a5b4fc;">${a.role}</span>
+              <span style="font-size: 8.5px; padding: 1px 4px; border-radius: 3px; font-weight: 800; background-color: #1e293b; color: #a5b4fc;">${a.role}</span>
               ${locBadge}
             </div>
-            <div style="font-size: 8.5px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            <div style="font-size: 9.5px; color: #94a3b8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px;">
               ${a.family} (${a.familyRole || 'Otro'}) • <span style="color: #a5b4fc; font-weight: 700;">${a.group}</span>
             </div>
           </div>
           
           <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
             ${hasFamily ? `
-              <div style="display: flex; gap: 2px; background-color: #0f172a; padding: 2px; border-radius: 6px; border: 1px solid #14b8a6;">
-                <button onclick="seatWholeFamilyDirectional('${a.id}', '${a.hogarId}', '${selectedSeatId}', '${selectedSeatType}', 'left')" class="btn btn-teal" style="padding: 2px 4px; font-size: 8.5px;">⬅️ Fam (${unseatedFamily.length + 1})</button>
-                <button onclick="seatWholeFamilyDirectional('${a.id}', '${a.hogarId}', '${selectedSeatId}', '${selectedSeatType}', 'right')" class="btn btn-teal" style="padding: 2px 4px; font-size: 8.5px;">Fam (Der) ➡️</button>
+              <div style="display: flex; gap: 3px; background-color: #0f172a; padding: 2px; border-radius: 8px; border: 1px solid #14b8a6;">
+                <button onclick="seatWholeFamilyDirectional('${a.id}', '${a.hogarId}', '${selectedSeatId}', '${selectedSeatType}', 'left')" class="btn btn-teal" style="padding: 5px 6px; font-size: 9.5px;" title="Sentar familia hacia la izquierda">⬅️ ${unseatedFamily.length + 1}</button>
+                <button onclick="seatWholeFamilyDirectional('${a.id}', '${a.hogarId}', '${selectedSeatId}', '${selectedSeatType}', 'right')" class="btn btn-teal" style="padding: 5px 6px; font-size: 9.5px;" title="Sentar familia hacia la derecha">${unseatedFamily.length + 1} ➡️</button>
               </div>
             ` : ''}
             
-            <button onclick="seatSinglePerson('${a.id}', true)" class="btn ${isTopPick ? 'btn-emerald' : 'btn-indigo'}" style="padding: 3px 6px; font-size: 9.5px;">
-              ${hasFamily ? 'Solo él' : 'Sentar ↵'}
+            <button onclick="seatSinglePerson('${a.id}')" class="btn ${isTopPick || isWaitingSeat ? 'btn-emerald' : 'btn-indigo'}" style="padding: 6px 9px; font-size: 10.5px;">
+              ${hasFamily ? 'Solo' : 'Sentar'}
             </button>
           </div>
         `;
@@ -1983,16 +2786,25 @@
       });
     }
 
-    window.seatSinglePerson = function(id, autoAdvance) {
+    window.seatSinglePerson = function(id, forceAdvance) {
       const p = members.find(a => a.id === id);
       if (!p) return;
 
+      // Si alguien más ocupaba esta silla, pasarlo a "En Salón sin silla" en lugar de perderlo
+      const prevOcc = members.find(m => m.seatId === selectedSeatId && m.id !== p.id);
+      if (prevOcc) {
+        prevOcc.seatId = null;
+        prevOcc.location = prevOcc.location || "main";
+      }
+
       p.location = selectedSeatType;
       p.seatId = selectedSeatId;
+      p.zoomConnId = null;
       refreshUI();
-      showToast(`${p.shortName || p.name} sentado.`);
+      showToast(`🪑 ${p.shortName || p.name} → ${formatSeatShort(selectedSeatId)}`);
 
-      if (autoAdvance) {
+      const chkAuto = document.getElementById("chk-auto-advance-seat")?.checked;
+      if (forceAdvance || chkAuto) {
         const nextSid = getNextAvailableSeatId(selectedSeatId);
         if (nextSid) {
           const occ = members.find(m => m.seatId === nextSid);
@@ -2007,7 +2819,7 @@
 
     window.seatWholeFamilyDirectional = function(primaryId, hogarId, startSeatId, seatType, direction) {
       const primaryPerson = members.find(m => m.id === primaryId);
-      const otherFamily = members.filter(m => m.hogarId === hogarId && m.id !== primaryId && !m.location);
+      const otherFamily = members.filter(m => m.hogarId === hogarId && m.id !== primaryId && (!m.location || (m.location !== "zoom" && !m.seatId)));
       const familyQueue = [primaryPerson, ...otherFamily];
 
       const occupied = new Set(members.filter(m => m.seatId).map(m => m.seatId));
@@ -2112,12 +2924,25 @@
         shortName = parts.length > 1 ? `${parts[0]} ${familyName.split(/\s+/)[0]}` : parts[0];
       }
 
+      const idx = members.findIndex(m => m.id === id);
+      const prev = idx >= 0 ? members[idx] : null;
       const mObj = {
         id: id || ("P" + String(Date.now()).slice(-4)),
-        name, shortName, hogarId, family: familyName, familyRole, group, role, aliasZoom, aliasWhatsApp: "", device: ""
+        name,
+        shortName,
+        hogarId,
+        family: familyName,
+        familyRole,
+        group,
+        role,
+        aliasZoom,
+        aliasWhatsApp: prev?.aliasWhatsApp || "",
+        device: prev?.device || "",
+        location: prev?.location || null,
+        seatId: prev?.seatId || null,
+        zoomConnId: prev?.zoomConnId || null
       };
 
-      const idx = members.findIndex(m => m.id === mObj.id);
       if (idx >= 0) members[idx] = mObj;
       else members.push(mObj);
 
@@ -2142,23 +2967,33 @@
     };
 
     window.switchMobileView = function(view) {
-      if (view === "db") { window.switchView("db"); return; }
+      document.querySelectorAll(".mobile-nav button").forEach(b => b.classList.remove("active"));
+      document.getElementById(`mob-nav-${view}`)?.classList.add("active");
+      if (view === "db") {
+        window.switchView("db");
+        return;
+      }
       window.switchView("salon");
       document.getElementById("panel-directory-col").style.display = view === "list" ? "flex" : "none";
       document.getElementById("panel-hall-col").style.display = view === "hall" ? "flex" : "none";
       document.getElementById("panel-zoom-col").style.display = view === "zoom" ? "flex" : "none";
-      document.querySelectorAll(".mobile-nav button").forEach(b => b.classList.remove("active"));
-      document.getElementById(`mob-nav-${view}`)?.classList.add("active");
+      if (view === "hall") {
+        setTimeout(() => {
+          if (hallZoomScale === 1.0 && window.innerWidth < 900) window.fitHallToScreen();
+        }, 50);
+      }
     };
 
     window.toggleDesignMode = function() {
       isDesignModeActive = !isDesignModeActive;
+      document.body.classList.toggle("design-mode-active", isDesignModeActive);
       const btnPc = document.getElementById("btn-toggle-design-pc");
       const btnMob = document.getElementById("btn-toggle-design-mob");
       const stColor = isDesignModeActive ? "#d97706" : "rgba(217, 119, 6, 0.25)";
       const txtColor = isDesignModeActive ? "#ffffff" : "#fcd34d";
       if (btnPc) { btnPc.style.backgroundColor = stColor; btnPc.style.color = txtColor; }
       if (btnMob) { btnMob.style.backgroundColor = stColor; btnMob.style.color = txtColor; }
+      if (isDesignModeActive) window.cancelPlacementMode();
       renderHall();
       showToast(isDesignModeActive ? "Modo Editor ACTIVO: usa +/- en filas o islas" : "Modo Editor desactivado");
     };
