@@ -1,30 +1,440 @@
-.chair-seat {
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  user-select: none;
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
-.chair-seat:active { 
-  transform: scale(0.92); 
+html, body {
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
 }
 
-.no-scrollbar::-webkit-scrollbar { 
-  display: none; 
+body {
+  background-color: #020617;
+  color: #f8fafc;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
 }
 
-.no-scrollbar { 
-  -ms-overflow-style: none; 
-  scrollbar-width: none; 
+/* REGLA CRÍTICA DE VISIBILIDAD */
+.hidden { display: none !important; }
+
+/* Controles exclusivos de Modo Editor de Sillas */
+.design-only-ctrl { display: none !important; }
+body.design-mode-active .design-only-ctrl { display: inline-flex !important; }
+
+/* Encabezado Responsivo */
+header {
+  background-color: #0f172a;
+  border-bottom: 1px solid #1e293b;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: 6px 10px;
+}
+.header-container { max-width: 1600px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+.header-top-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+
+/* Botones y Badges táctiles */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 11px;
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: 9px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.12s, background-color 0.12s, border-color 0.12s;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+.btn:active { transform: scale(0.95); }
+.btn-indigo { background-color: #4f46e5; color: #ffffff; }
+.btn-emerald { background-color: #059669; color: #ffffff; }
+.btn-rose { background-color: #881337; color: #fecdd3; border-color: #9f1239; }
+.btn-amber { background-color: rgba(217, 119, 6, 0.25); color: #fcd34d; border-color: rgba(245, 158, 11, 0.6); }
+.btn-amber-active { background-color: #d97706 !important; color: #ffffff !important; border-color: #f59e0b !important; }
+.btn-dark { background-color: #1e293b; color: #cbd5e1; border-color: #334155; }
+.btn-teal { background-color: #0f766e; color: #ccfbf1; border-color: #14b8a6; }
+.btn-sky { background-color: #0369a1; color: #e0f2fe; border-color: #0284c7; }
+
+/* Barra Escritorio (>= 900px) */
+.desktop-nav-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mobile-header-actions { display: none; gap: 5px; align-items: center; }
+.meeting-meta-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.mobile-meta-toggle { display: none; }
+
+@media (max-width: 899px) {
+  .desktop-nav-bar { display: none; }
+  .mobile-header-actions { display: flex; }
+  .mobile-meta-toggle { display: inline-flex; }
+  .meeting-meta-controls { display: none; width: 100%; padding-top: 4px; border-top: 1px solid #1e293b; }
+  .meeting-meta-controls.open { display: flex; }
+  body { padding-bottom: 66px; }
 }
 
-.tab-active { 
-  background-color: #4f46e5 !important; 
-  color: #ffffff !important; 
-  border-color: #6366f1 !important; 
+/* Métricas Globales */
+.metrics-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  background-color: #020617;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid #1e293b;
+  font-size: 10px;
+  overflow-x: auto;
+}
+.metric-item { text-align: center; padding: 0 4px; white-space: nowrap; }
+.metric-val { font-size: 13px; font-weight: 900; display: block; line-height: 1.1; }
+.metric-sep { width: 1px; height: 18px; background-color: #1e293b; flex-shrink: 0; }
+
+/* Barra Móvil Inferior FIJA (zona del pulgar) */
+.mobile-nav {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 45;
+  background-color: rgba(15, 23, 42, 0.96);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid #334155;
+  padding: 6px 8px max(8px, env(safe-area-inset-bottom));
+  box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.5);
+}
+@media (min-width: 900px) { .mobile-nav { display: none; } }
+.tab-btn {
+  padding: 7px 4px;
+  text-align: center;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tab-btn.active { color: #ffffff; background-color: rgba(99, 102, 241, 0.25); border-color: #6366f1; }
+.tab-badge {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background-color: #f59e0b;
+  color: #020617;
 }
 
-.view-tab-active { 
-  border-bottom: 3px solid #6366f1; 
-  color: #ffffff !important; 
-  background-color: rgba(99, 102, 241, 0.15); 
+/* Layout Principal */
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding: 8px;
+  max-width: 1600px;
+  margin: 0 auto;
+  width: 100%;
 }
+@media (min-width: 1024px) { main { grid-template-columns: 4fr 5fr 3fr; padding: 10px; } }
+
+.panel-box {
+  background-color: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 14px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 9.5rem);
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+@media (max-width: 899px) {
+  .panel-box { height: calc(100dvh - 11.2rem); min-height: 420px; padding: 8px; }
+}
+
+/* Bandeja de Presentes sin Silla + Banner de Mover */
+.unseated-tray {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  background-color: #020617;
+  border: 1.5px solid #334155;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.unseated-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #1e293b;
+  border: 1.5px solid #475569;
+  white-space: nowrap;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  flex-shrink: 0;
+}
+.unseated-chip.selected {
+  background-color: #d97706 !important;
+  border-color: #fde68a !important;
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.45);
+  transform: scale(1.03);
+}
+.move-mode-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 6px;
+  background: linear-gradient(90deg, #78350f, #b45309);
+  border: 1.5px solid #fbbf24;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+/* Barra rápida de salto entre islas (celular y tablet) */
+.island-jump-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+@media (min-width: 1024px) {
+  .island-jump-bar { display: none; }
+}
+.island-jump-btn {
+  padding: 6px 4px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background-color: #1e293b;
+  color: #cbd5e1;
+  border: 1px solid #334155;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+.island-jump-btn.active {
+  background-color: #4f46e5;
+  color: #ffffff;
+  border-color: #818cf8;
+}
+
+/* Piso Blanco del Salón */
+.kingdom-hall-floor {
+  flex: 1;
+  background-color: #f8fafc;
+  border: 2px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background-image:
+    linear-gradient(to right, rgba(203, 213, 225, 0.7) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(203, 213, 225, 0.7) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.island-card {
+  background-color: #ffffff;
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  padding: 8px 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+.aisle-corridor {
+  background: repeating-linear-gradient(45deg, #fef3c7, #fef3c7 6px, #fde68a 6px, #fde68a 12px);
+  border-left: 2px dashed #f59e0b;
+  border-right: 2px dashed #f59e0b;
+  padding: 4px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  color: #92400e;
+  font-size: 8px;
+  font-weight: 900;
+}
+
+/* Sillas táctiles (bloqueo total de menú contextual y arrastre fluido en tablet) */
+.chair-seat {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  border: 2px solid transparent;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  position: relative;
+  transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+  touch-action: manipulation;
+  flex-shrink: 0;
+}
+@media (max-width: 1023px) {
+  .chair-seat { width: 52px; height: 48px; }
+}
+/* Las sillas ocupadas bloquean el scroll/callout nativo para arrastrar directo con el dedo */
+.chair-occupied {
+  touch-action: none;
+  cursor: grab;
+}
+body.quick-move-mode .chair-seat {
+  touch-action: none;
+}
+body.quick-move-mode .chair-occupied {
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.75);
+}
+.chair-seat:active { transform: scale(0.93); }
+.chair-vacant { background-color: #ffffff; border-color: #cbd5e1; color: #64748b; }
+.chair-vacant:hover { background-color: #f1f5f9; border-color: #94a3b8; }
+.chair-selected-source {
+  outline: 3px solid #f59e0b !important;
+  outline-offset: 2px;
+  transform: scale(1.06);
+  z-index: 5;
+}
+.chair-drop-target {
+  border: 2.5px dashed #10b981 !important;
+  background-color: #d1fae5 !important;
+  color: #065f46 !important;
+  transform: scale(1.08);
+  z-index: 6;
+}
+body.placement-active .chair-vacant {
+  border-color: #6366f1;
+  background-color: #eef2ff;
+}
+
+/* Fantasma de arrastre táctil */
+.drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  padding: 9px 15px;
+  border-radius: 999px;
+  background-color: #4f46e5;
+  color: #ffffff;
+  border: 2px solid #fbbf24;
+  font-size: 12.5px;
+  font-weight: 800;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+  transform: translate(-50%, -130%);
+  white-space: nowrap;
+}
+
+/* Vista Base de Datos Responsiva (Tabla en PC, Tarjetas en Móvil) */
+.db-table-wrap { display: block; }
+.db-cards-wrap { display: none; flex-direction: column; gap: 8px; }
+@media (max-width: 767px) {
+  .db-table-wrap { display: none; }
+  .db-cards-wrap { display: flex; }
+}
+.group-pill-btn {
+  padding: 5px 8px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+  border: 1px solid #334155;
+  background-color: #0f172a;
+  color: #94a3b8;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.group-pill-btn.active {
+  background-color: #4f46e5;
+  color: #ffffff;
+  border-color: #818cf8;
+}
+
+/* Modales */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.68);
+  backdrop-filter: blur(3px);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.modal-sheet {
+  background-color: #0f172a;
+  border: 2px solid #334155;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 620px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
+}
+
+@media (max-width: 640px) {
+  .modal-sheet-mobile {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    max-width: 100%;
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+    max-height: 78dvh;
+    animation: slideUp 0.16s ease-out;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+  .modal-overlay { align-items: flex-end; padding: 0; }
+}
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }

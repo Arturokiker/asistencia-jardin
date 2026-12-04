@@ -1,12 +1,16 @@
-// js/firebase-config.js
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-import { 
-  initializeFirestore, 
-  persistentLocalCache, 
-  persistentMultipleTabManager 
+// Configuración e inicialización singleton de Firebase Firestore
+import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import {
+  initializeFirestore,
+  getFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
+  doc,
+  setDoc,
+  getDoc,
+  onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-// Tus credenciales reales vinculadas
 export const firebaseConfig = {
   apiKey: "AIzaSyCFBrFwnOPVRzfJW-kSkOUfRyv55mw1LVU",
   authDomain: "asistencia-reuniones-final.firebaseapp.com",
@@ -16,23 +20,22 @@ export const firebaseConfig = {
   appId: "1:430000122597:web:1ba68fae5124a5220a420c"
 };
 
-let appInstance = null;
-let dbInstance = null;
-let isConfigured = false;
+export const CONGREGATION_ID = "jardin-los-palmitos";
 
-try {
-  appInstance = initializeApp(firebaseConfig);
-  dbInstance = initializeFirestore(appInstance, {
-    localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager()
-    })
-  });
-  isConfigured = true;
-  console.log("Firestore conectado con soporte multi-pestaña e IndexedDB.");
-} catch (err) {
-  console.warn("Error conectando a Firebase. Operando en modo local:", err);
+let dbInstance = null;
+
+export function getOrInitDb() {
+  if (dbInstance) return dbInstance;
+  const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+  try {
+    dbInstance = initializeFirestore(app, {
+      ignoreUndefinedProperties: true,
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+    });
+  } catch (err) {
+    dbInstance = getFirestore(app);
+  }
+  return dbInstance;
 }
 
-export const db = dbInstance;
-export const isOnlineDB = isConfigured;
-export const CONGREGATION_ID = "jardin-los-palmitos";
+export { doc, setDoc, getDoc, onSnapshot };
