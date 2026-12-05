@@ -16,6 +16,7 @@ import {
   bindGlobalDragListeners,
   renderHall,
   renderUnseatedTray,
+  toggleUnseatedTrayExpand,
   startPlacementMode,
   cancelPlacementMode,
   toggleQuickMoveMode,
@@ -44,6 +45,11 @@ import {
   markFamilyPresent,
   unseatPerson,
   quickAddZoomPerson,
+  togglePalmasPerson,
+  openPalmasModal,
+  savePalmasMeta,
+  clearPalmasSession,
+  renderPalmasPeopleList,
   toggleFamilyGroupView,
   toggleQuickVisitorBar,
   addQuickVisitor,
@@ -66,6 +72,9 @@ import {
   deleteMemberFromForm,
   toggleRestructureMode,
   quickChangeGroup,
+  setDBSort,
+  setDBSortFromSelect,
+  toggleDBSortDir,
   renderDBTable
 } from "./members-db.js";
 
@@ -93,14 +102,18 @@ function updateCounters() {
   const sec = state.members.filter(a => a.location === "sec").length;
   const tasks = state.members.filter(a => a.location === "booth" || a.location === "usher" || a.location === "mic").length;
   const zoom = state.members.filter(a => a.location === "zoom").length;
+  const palmas = state.members.filter(a => a.inPalmas).length;
   const presential = main + sec + tasks;
-  const grand = presential + zoom;
+  // Gran Total ÚNICOS para Sucursal (sin doble conteo si alguien estuvo en Palmas y en Salón/Zoom)
+  const grand = state.members.filter(a => !!a.location || !!a.inPalmas).length;
 
   document.getElementById("stat-main").innerText = main;
   document.getElementById("stat-sec").innerText = sec;
   document.getElementById("stat-tasks").innerText = tasks;
   document.getElementById("stat-presential").innerText = presential;
   document.getElementById("stat-zoom").innerText = zoom;
+  const palmasEl = document.getElementById("stat-palmas");
+  if (palmasEl) palmasEl.innerText = palmas;
   document.getElementById("stat-grand").innerText = grand;
 
   document.getElementById("cnt-sec-hall").innerText = sec;
@@ -120,8 +133,8 @@ function updateCounters() {
   document.getElementById("foot-total-members").innerText = state.members.length;
   document.getElementById("foot-total-placed").innerText = grand;
   document.getElementById("st-cnt-all").innerText = state.members.length;
-  document.getElementById("st-cnt-pen").innerText = state.members.filter(a => !a.location).length;
-  document.getElementById("st-cnt-pla").innerText = state.members.filter(a => a.location).length;
+  document.getElementById("st-cnt-pen").innerText = state.members.filter(a => !a.location && !a.inPalmas).length;
+  document.getElementById("st-cnt-pla").innerText = grand;
 }
 
 function refreshUI(saveSession = true) {
@@ -172,9 +185,10 @@ function toggleDesignMode() {
 
 function startNewMeetingSession() {
   const d = document.getElementById("meeting-date-input").value;
-  if (!confirm(`¿Iniciar NUEVA reunión para la fecha ${d}?\n\nSe limpiarán las sillas y Zoom para empezar la sesión de esta fecha. Las reuniones anteriores permanecen en el Historial.`)) return;
-  state.members.forEach(a => { a.location = null; a.seatId = null; a.zoomConnId = null; });
+  if (!confirm(`¿Iniciar NUEVA reunión para la fecha ${d}?\n\nSe limpiarán las sillas, Zoom y Palmas de Vino para empezar la sesión de esta fecha. Las reuniones anteriores permanecen en el Historial.`)) return;
+  state.members.forEach(a => { a.location = null; a.seatId = null; a.zoomConnId = null; a.inPalmas = false; });
   state.zoomConnections = [];
+  state.palmasSession.notas = "";
   refreshUI();
   showToast("Nueva reunión iniciada.");
 }
@@ -236,6 +250,7 @@ Object.assign(window, {
   // Salón
   startPlacementMode,
   cancelPlacementMode,
+  toggleUnseatedTrayExpand,
   addChairToRow,
   removeChairFromRow,
   modifySeatsAllRows,
@@ -251,11 +266,16 @@ Object.assign(window, {
   seatWholeFamilyDirectional,
   vacateCurrentSeat,
   autoSeatNextAvailable,
-  // Directorio & Zoom
+  // Directorio, Zoom & Palmas de Vino
   markPresentUnseated,
   markFamilyPresent,
   unseatPerson,
   quickAddZoomPerson,
+  togglePalmasPerson,
+  openPalmasModal,
+  savePalmasMeta,
+  clearPalmasSession,
+  renderPalmasPeopleList,
   toggleFamilyGroupView,
   toggleQuickVisitorBar,
   addQuickVisitor,
@@ -274,6 +294,9 @@ Object.assign(window, {
   deleteMemberFromForm,
   toggleRestructureMode,
   quickChangeGroup,
+  setDBSort,
+  setDBSortFromSelect,
+  toggleDBSortDir,
   renderDBTable,
   // Reportes
   openReportModal,

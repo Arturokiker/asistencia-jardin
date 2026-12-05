@@ -41,7 +41,8 @@
         <!-- BARRA COMPLETA DE ESCRITORIO (PC) -->
         <div class="desktop-nav-bar">
           <button onclick="switchView('salon')" class="btn btn-indigo">🏛️ Salón & Zoom</button>
-          <button onclick="switchView('db')" class="btn btn-teal">👥 Base de Datos (<span id="btn-db-count">76</span>)</button>
+          <button onclick="openPalmasModal()" class="btn btn-teal">🌴 Palmas de Vino</button>
+          <button onclick="switchView('db')" class="btn btn-dark">👥 Base de Datos (<span id="btn-db-count">76</span>)</button>
           <button onclick="toggleDesignMode()" id="btn-toggle-design-pc" class="btn btn-amber">✏️ Editar Sillas</button>
           <button onclick="startNewMeetingSession()" class="btn btn-rose" title="Iniciar sesión limpia para una nueva fecha">🔄 Nueva</button>
           <button onclick="openBackupModal()" class="btn btn-dark">💾 Backup</button>
@@ -50,9 +51,9 @@
 
         <!-- ACCIONES RÁPIDAS MÓVILES -->
         <div class="mobile-header-actions">
+          <button onclick="openPalmasModal()" class="btn btn-teal" style="padding: 5px 8px; font-size: 10.5px;">🌴 Palmas</button>
           <button onclick="toggleDesignMode()" id="btn-toggle-design-mob" class="btn btn-amber" style="padding: 5px 8px; font-size: 10.5px;">✏️ Sillas</button>
-          <button onclick="startNewMeetingSession()" class="btn btn-rose" style="padding: 5px 8px; font-size: 10.5px;">🔄 Nueva</button>
-          <button onclick="openReportModal()" class="btn btn-emerald" style="padding: 5px 10px; font-size: 10.5px;">📋 Reporte</button>
+          <button onclick="openReportModal()" class="btn btn-emerald" style="padding: 5px 9px; font-size: 10.5px;">📋 Reporte</button>
         </div>
       </div>
 
@@ -70,6 +71,7 @@
           </select>
         </div>
 
+        <button onclick="startNewMeetingSession()" class="btn btn-rose mobile-meta-toggle" style="padding: 4px 8px; font-size: 10px;">🔄 Nueva</button>
         <button onclick="openBackupModal()" class="btn btn-dark mobile-meta-toggle" style="padding: 4px 8px; font-size: 10px;">💾 Backup</button>
       </div>
 
@@ -100,8 +102,13 @@
           <span id="stat-zoom" class="metric-val" style="color: #60a5fa;">0</span>
         </div>
         <div class="metric-sep"></div>
-        <div class="metric-item" style="background-color: rgba(79, 70, 229, 0.22); padding: 2px 8px; border-radius: 6px; border: 1px solid #4f46e5;">
-          <span style="color: #c7d2fe; font-size: 8.5px; font-weight: 900;">TOTAL</span>
+        <div class="metric-item" onclick="openPalmasModal()" style="cursor: pointer;" title="Asistencia Grupo Palmas de Vino">
+          <span style="color: #6ee7b7; font-size: 8.5px; font-weight: 800;">🌴 Palmas</span>
+          <span id="stat-palmas" class="metric-val" style="color: #6ee7b7;">0</span>
+        </div>
+        <div class="metric-sep"></div>
+        <div class="metric-item" style="background-color: rgba(79, 70, 229, 0.22); padding: 2px 8px; border-radius: 6px; border: 1px solid #4f46e5;" title="Total único para Sucursal (sin doble conteo)">
+          <span style="color: #c7d2fe; font-size: 8.5px; font-weight: 900;">SUCURSAL</span>
           <span id="stat-grand" class="metric-val" style="color: #ffffff;">0</span>
         </div>
       </div>
@@ -208,10 +215,13 @@
         <button onclick="cancelPlacementMode()" class="btn btn-dark" style="padding: 4px 8px; font-size: 10px;">Cancelar</button>
       </div>
 
-      <!-- BANDEJA: PRESENTES EN SALÓN SIN SILLA EXACTA TODAVÍA (ARRASTRAR O TOCAR) -->
-      <div id="unseated-tray-wrap" class="unseated-tray no-scrollbar hidden">
-        <span style="font-size: 10px; font-weight: 800; color: #fbbf24; white-space: nowrap; flex-shrink: 0;">🪑 Por ubicar (<span id="unseated-tray-count">0</span>):</span>
-        <div id="unseated-tray-chips" style="display: flex; align-items: center; gap: 6px;"></div>
+      <!-- BANDEJA: PRESENTES EN SALÓN SIN SILLA EXACTA TODAVÍA (DESLIZAR DE LADO O EXPANDIR TODOS) -->
+      <div id="unseated-tray-wrap" class="unseated-tray hidden">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+          <span style="font-size: 10px; font-weight: 800; color: #fbbf24; white-space: nowrap;">🪑 Por ubicar (<span id="unseated-tray-count">0</span>) • Toca o hala hacia abajo</span>
+          <button onclick="toggleUnseatedTrayExpand()" id="btn-toggle-unseated-expand" class="btn btn-dark" style="padding: 3px 8px; font-size: 9.5px;">▼ Ver todos</button>
+        </div>
+        <div id="unseated-tray-chips" class="unseated-tray-chips no-scrollbar"></div>
       </div>
 
       <!-- SALTO RÁPIDO ENTRE ISLAS EN CELULAR / TABLET -->
@@ -374,8 +384,8 @@
       </label>
     </div>
 
-    <div style="margin-bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
-      <input type="text" id="db-search-input" oninput="window.renderDBTable(this.value)" placeholder="Buscar por nombre, apellido o familia..." style="flex: 1; min-width: 180px; padding: 8px 12px; font-size: 12px; background-color: #020617; border: 1.5px solid #334155; border-radius: 10px; color: #fff; outline: none;">
+    <div style="margin-bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+      <input type="text" id="db-search-input" oninput="window.renderDBTable(this.value)" placeholder="Buscar por nombre, apellido o familia..." style="flex: 1; min-width: 170px; padding: 8px 12px; font-size: 12px; background-color: #020617; border: 1.5px solid #334155; border-radius: 10px; color: #fff; outline: none;">
       
       <select id="db-group-select-filter" onchange="window.renderDBTable()" style="padding: 8px 10px; font-size: 11.5px; background-color: #020617; border: 1.5px solid #334155; border-radius: 10px; color: #a5b4fc; outline: none; font-weight: 700;">
         <option value="ALL">Todos los Grupos</option>
@@ -387,23 +397,35 @@
         <option value="Visitante">Visitantes</option>
         <option value="Menor">Menores</option>
       </select>
+
+      <div style="display: flex; align-items: center; gap: 4px;">
+        <select id="db-sort-select" onchange="setDBSortFromSelect(this.value)" style="padding: 8px 8px; font-size: 11px; background-color: #020617; border: 1.5px solid #334155; border-radius: 10px; color: #cbd5e1; outline: none; font-weight: 700;">
+          <option value="name">Orden: Nombre</option>
+          <option value="shortName">Orden: Nombre Corto</option>
+          <option value="family">Orden: Hogar/Familia</option>
+          <option value="group">Orden: Grupo</option>
+          <option value="role">Orden: Rol</option>
+          <option value="familyRole">Orden: Rol Familiar</option>
+        </select>
+        <button onclick="toggleDBSortDir()" id="db-sort-dir-btn" class="btn btn-dark" style="padding: 8px 9px; font-size: 10.5px;">▲ A-Z</button>
+      </div>
     </div>
 
     <!-- Vista Tarjetas (Celular y Tablet pequeña) -->
     <div id="db-members-cards-container" class="db-cards-wrap" style="padding-bottom: 20px;"></div>
 
-    <!-- Vista Tabla (Escritorio y Tablet grande) -->
+    <!-- Vista Tabla (Escritorio y Tablet grande, ordenable por columna) -->
     <div class="db-table-wrap" style="background-color: #0f172a; border: 1px solid #1e293b; border-radius: 14px; overflow: auto; max-height: calc(100dvh - 14.5rem);">
       <table style="width: 100%; text-align: left; font-size: 11px; border-collapse: collapse;">
         <thead style="background-color: #020617; color: #94a3b8; font-size: 9.5px; text-transform: uppercase; position: sticky; top: 0; z-index: 10;">
           <tr>
-            <th style="padding: 8px 10px;">ID / Integrante</th>
-            <th style="padding: 8px 10px;">Nombre Corto</th>
-            <th style="padding: 8px 10px;">Hogar / Nota</th>
-            <th style="padding: 8px 10px; text-align: center;">Rol Fam.</th>
-            <th style="padding: 8px 10px; text-align: center;">Grupo</th>
-            <th style="padding: 8px 10px; text-align: center;">Rol</th>
-            <th style="padding: 8px 10px; text-align: right;">Acciones</th>
+            <th onclick="setDBSort('name')" data-sort-col="name" style="padding: 9px 10px; cursor: pointer; user-select: none;">ID / Integrante<span class="sort-ind"> ▲</span></th>
+            <th onclick="setDBSort('shortName')" data-sort-col="shortName" style="padding: 9px 10px; cursor: pointer; user-select: none;">Nombre Corto<span class="sort-ind"> ⇅</span></th>
+            <th onclick="setDBSort('family')" data-sort-col="family" style="padding: 9px 10px; cursor: pointer; user-select: none;">Hogar / Nota<span class="sort-ind"> ⇅</span></th>
+            <th onclick="setDBSort('familyRole')" data-sort-col="familyRole" style="padding: 9px 10px; text-align: center; cursor: pointer; user-select: none;">Rol Fam.<span class="sort-ind"> ⇅</span></th>
+            <th onclick="setDBSort('group')" data-sort-col="group" style="padding: 9px 10px; text-align: center; cursor: pointer; user-select: none;">Grupo<span class="sort-ind"> ⇅</span></th>
+            <th onclick="setDBSort('role')" data-sort-col="role" style="padding: 9px 10px; text-align: center; cursor: pointer; user-select: none;">Rol<span class="sort-ind"> ⇅</span></th>
+            <th style="padding: 9px 10px; text-align: right;">Acciones</th>
           </tr>
         </thead>
         <tbody id="db-members-table-body" style="font-family: monospace; font-size: 11px;"></tbody>
@@ -486,6 +508,50 @@
     </div>
   </div>
 
+  <!-- MODAL: GRUPO PALMAS DE VINO (DOMINGOS 8:30 AM • SIN DOBLE CONTEO PARA SUCURSAL) -->
+  <div id="modal-palmas" class="modal-overlay hidden" onclick="if(event.target===this) closeModal('modal-palmas')">
+    <div class="modal-sheet modal-sheet-mobile" style="max-width: 600px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e293b; padding-bottom: 8px; margin-bottom: 8px; flex-shrink: 0;">
+        <div>
+          <h3 style="font-size: 13.5px; font-weight: 800; color: #6ee7b7;">🌴 Asistencia Grupo Palmas de Vino</h3>
+          <p id="palmas-modal-summary" style="font-size: 10px; color: #94a3b8; margin-top: 2px;">Total Palmas: 0</p>
+        </div>
+        <button onclick="closeModal('modal-palmas')" class="btn btn-emerald" style="padding: 5px 10px; font-size: 11px;">✓ Listo</button>
+      </div>
+
+      <!-- Datos editables de la reunión en Palmas de Vino -->
+      <div style="background-color: #020617; border: 1px solid #065f46; border-radius: 10px; padding: 8px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; font-size: 11px;">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+          <div>
+            <label style="color: #94a3b8; font-size: 9.5px; display: block; margin-bottom: 2px;">Lugar</label>
+            <input type="text" id="palmas-lugar-input" onchange="savePalmasMeta()" style="width: 100%; padding: 6px 8px; background-color: #0f172a; border: 1px solid #334155; border-radius: 7px; color: #fff; font-size: 11px; outline: none;">
+          </div>
+          <div>
+            <label style="color: #94a3b8; font-size: 9.5px; display: block; margin-bottom: 2px;">Horario</label>
+            <input type="text" id="palmas-horario-input" onchange="savePalmasMeta()" style="width: 100%; padding: 6px 8px; background-color: #0f172a; border: 1px solid #334155; border-radius: 7px; color: #6ee7b7; font-weight: 700; font-size: 11px; outline: none;">
+          </div>
+        </div>
+        <div style="display: flex; gap: 6px; align-items: center;">
+          <input type="text" id="palmas-notas-input" onchange="savePalmasMeta()" placeholder="Notas adicionales de Palmas de Vino (opcional)..." style="flex: 1; padding: 6px 8px; background-color: #0f172a; border: 1px solid #334155; border-radius: 7px; color: #cbd5e1; font-size: 11px; outline: none;">
+          <button onclick="savePalmasMeta()" class="btn btn-teal" style="padding: 6px 9px; font-size: 10px;">💾 Guardar</button>
+          <button onclick="clearPalmasSession()" class="btn btn-rose" style="padding: 6px 8px; font-size: 10px;" title="Borrar registro de Palmas de Vino para esta fecha">🗑️</button>
+        </div>
+      </div>
+
+      <!-- Buscador rápido de asistentes en Palmas de Vino -->
+      <div style="position: relative; margin-bottom: 6px; flex-shrink: 0;">
+        <input type="text" id="palmas-search-input" oninput="window.renderPalmasPeopleList(this.value)" placeholder="Buscar hermano, familia o visitante para marcar en Palmas..." style="width: 100%; padding: 8px 10px 8px 28px; font-size: 12px; background-color: #020617; border: 2px solid #059669; border-radius: 10px; color: #fff; outline: none;">
+        <span style="position: absolute; left: 9px; top: 9px; color: #34d399; font-size: 12px;">🔍</span>
+      </div>
+
+      <div id="palmas-people-results" class="no-scrollbar" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
+
+      <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #1e293b; font-size: 9.5px; color: #94a3b8; flex-shrink: 0;">
+        💡 Quienes asistan tanto a Palmas de Vino como al Salón o Zoom se cuentan <strong>una sola vez</strong> en el total para la Sucursal.
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: REPORTES DE ASISTENCIA -->
   <div id="modal-report-view" class="modal-overlay hidden" onclick="if(event.target===this) closeModal('modal-report-view')">
     <div class="modal-sheet" style="max-width: 680px; max-height: 92vh;">
@@ -495,7 +561,8 @@
       </div>
 
       <div style="display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 6px;" class="no-scrollbar" id="report-type-nav">
-        <button onclick="setReportTab('r_all')" id="rtab-btn-r_all" class="btn btn-emerald" style="white-space: nowrap;">Completo (Salón + Zoom + Faltantes)</button>
+        <button onclick="setReportTab('r_all')" id="rtab-btn-r_all" class="btn btn-emerald" style="white-space: nowrap;">Completo (Sucursal)</button>
+        <button onclick="setReportTab('r_palmas')" id="rtab-btn-r_palmas" class="btn btn-dark" style="white-space: nowrap;">🌴 Palmas de Vino</button>
         <button onclick="setReportTab('r_zoom')" id="rtab-btn-r_zoom" class="btn btn-dark" style="white-space: nowrap;">Solo Zoom (R2)</button>
         <button onclick="setReportTab('r_salon')" id="rtab-btn-r_salon" class="btn btn-dark" style="white-space: nowrap;">Solo Salón</button>
         <button onclick="setReportTab('r1')" id="rtab-btn-r1" class="btn btn-dark" style="white-space: nowrap;">Evaluación (R1)</button>

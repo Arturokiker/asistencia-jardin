@@ -151,7 +151,8 @@ export function saveMemberForm() {
     device: prev?.device || "",
     location: prev?.location || null,
     seatId: prev?.seatId || null,
-    zoomConnId: prev?.zoomConnId || null
+    zoomConnId: prev?.zoomConnId || null,
+    inPalmas: !!prev?.inPalmas
   };
 
   if (idx >= 0) state.members[idx] = mObj;
@@ -222,6 +223,48 @@ export function quickChangeGroup(memberId, newGroup) {
   showToast(changedCount > 1 ? `⚡ Flia. ${m.family} (${changedCount}) → ${newGroup}` : `⚡ ${m.shortName || m.name} → ${newGroup}`);
 }
 
+export function setDBSort(field) {
+  if (state.dbSortField === field) {
+    state.dbSortDir = state.dbSortDir === "asc" ? "desc" : "asc";
+  } else {
+    state.dbSortField = field;
+    state.dbSortDir = "asc";
+  }
+  const sel = document.getElementById("db-sort-select");
+  if (sel) sel.value = state.dbSortField;
+  updateSortIndicators();
+  renderDBTable();
+}
+
+export function setDBSortFromSelect(field) {
+  state.dbSortField = field || "name";
+  updateSortIndicators();
+  renderDBTable();
+}
+
+export function toggleDBSortDir() {
+  state.dbSortDir = state.dbSortDir === "asc" ? "desc" : "asc";
+  updateSortIndicators();
+  renderDBTable();
+}
+
+function updateSortIndicators() {
+  const dirBtn = document.getElementById("db-sort-dir-btn");
+  if (dirBtn) dirBtn.innerText = state.dbSortDir === "asc" ? "▲ A-Z" : "▼ Z-A";
+  document.querySelectorAll("[data-sort-col]").forEach(th => {
+    const col = th.dataset.sortCol;
+    const ind = th.querySelector(".sort-ind");
+    if (!ind) return;
+    if (col === state.dbSortField) {
+      ind.innerText = state.dbSortDir === "asc" ? " ▲" : " ▼";
+      th.style.color = "#a5b4fc";
+    } else {
+      ind.innerText = " ⇅";
+      th.style.color = "#94a3b8";
+    }
+  });
+}
+
 export function renderDBTable(val) {
   const tbody = document.getElementById("db-members-table-body");
   const cardsBox = document.getElementById("db-members-cards-container");
@@ -254,6 +297,18 @@ export function renderDBTable(val) {
 
     return matchesGroup && matchesSearch;
   });
+
+  // Ordenar por columna seleccionada
+  const sortField = state.dbSortField || "name";
+  const mult = state.dbSortDir === "desc" ? -1 : 1;
+  filtered.sort((a, b) => {
+    const getVal = (m) => {
+      if (sortField === "family") return isVisitor(m) ? (m.visitorNote || "zzz") : (m.family || "");
+      return (m[sortField] || "").toString();
+    };
+    return getVal(a).localeCompare(getVal(b), "es", { sensitivity: "base" }) * mult;
+  });
+  updateSortIndicators();
 
   if (filtered.length === 0) {
     if (tbody) tbody.innerHTML = `<tr><td colspan="7" style="padding: 16px; text-align: center; color: #64748b;">Sin registros.</td></tr>`;

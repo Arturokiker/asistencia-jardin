@@ -29,7 +29,15 @@ export const state = {
   selectedSeatId: null,
   selectedSeatType: "main",
   highlightedCandidateId: null,
-  generatedReports: { r_all: "", r_zoom: "", r_salon: "", r1: "", r3: "" },
+  generatedReports: { r_all: "", r_zoom: "", r_salon: "", r_palmas: "", r1: "", r3: "" },
+  palmasSession: {
+    lugar: "Casa Comunal - Corregimiento Palmas de Vino",
+    horario: "Domingos 8:30 am",
+    notas: ""
+  },
+  dbSortField: "name",
+  dbSortDir: "asc",
+  isUnseatedTrayExpanded: false,
   hallLayout: {
     rows: [
       { left: 5, right: 5, disabled: [] },
@@ -224,8 +232,14 @@ export const Storage = {
       m.location = null;
       m.seatId = null;
       m.zoomConnId = null;
+      m.inPalmas = false;
     });
     state.zoomConnections = [];
+    state.palmasSession = {
+      lugar: "Casa Comunal - Corregimiento Palmas de Vino",
+      horario: "Domingos 8:30 am",
+      notas: ""
+    };
 
     const stored = localStorage.getItem(`asistencia_jardin_meeting_${meetingId}`);
     if (stored) {
@@ -233,6 +247,13 @@ export const Storage = {
         const data = JSON.parse(stored);
         if (data.layout && data.layout.rows) state.hallLayout = normalizeHallLayout(data.layout);
         if (data.zoomConnections) state.zoomConnections = data.zoomConnections;
+        if (data.palmasSession) {
+          state.palmasSession = {
+            lugar: data.palmasSession.lugar ?? "Casa Comunal - Corregimiento Palmas de Vino",
+            horario: data.palmasSession.horario ?? "Domingos 8:30 am",
+            notas: data.palmasSession.notas ?? ""
+          };
+        }
         if (data.assignments) {
           state.members.forEach(m => {
             const a = data.assignments[m.id];
@@ -240,6 +261,7 @@ export const Storage = {
               m.location = a.location || null;
               m.seatId = a.seatId || null;
               m.zoomConnId = a.zoomConnId || null;
+              m.inPalmas = !!a.inPalmas;
             }
           });
         }
@@ -265,11 +287,12 @@ export const Storage = {
 
     const assignmentsMap = {};
     state.members.forEach(m => {
-      if (m.location) {
+      if (m.location || m.inPalmas) {
         assignmentsMap[m.id] = {
-          location: m.location,
+          location: m.location || null,
           seatId: m.seatId || null,
-          zoomConnId: m.zoomConnId || null
+          zoomConnId: m.zoomConnId || null,
+          inPalmas: !!m.inPalmas
         };
       }
     });
@@ -281,6 +304,7 @@ export const Storage = {
       meetingDate: d,
       meetingType: t,
       assignments: assignmentsMap,
+      palmasSession: state.palmasSession,
       zoomConnections: state.zoomConnections.map(c => ({
         id: c.id,
         label: c.label,
@@ -386,6 +410,7 @@ export function listenCurrentMeeting() {
 
     if (remote.layout && remote.layout.rows) state.hallLayout = normalizeHallLayout(remote.layout);
     if (remote.zoomConnections) state.zoomConnections = remote.zoomConnections;
+    if (remote.palmasSession) state.palmasSession = remote.palmasSession;
 
     if (remote.assignments) {
       state.members.forEach(m => {
@@ -394,10 +419,12 @@ export function listenCurrentMeeting() {
           m.location = a.location || null;
           m.seatId = a.seatId || null;
           m.zoomConnId = a.zoomConnId || null;
+          m.inPalmas = !!a.inPalmas;
         } else {
           m.location = null;
           m.seatId = null;
           m.zoomConnId = null;
+          m.inPalmas = false;
         }
       });
     }

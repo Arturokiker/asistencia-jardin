@@ -40,7 +40,134 @@ export function unseatPerson(id) {
   p.location = null;
   p.seatId = null;
   p.zoomConnId = null;
+  p.inPalmas = false;
   triggerRefreshUI();
+}
+
+export function togglePalmasPerson(id) {
+  const p = state.members.find(a => a.id === id);
+  if (!p) return;
+  p.inPalmas = !p.inPalmas;
+  triggerRefreshUI();
+  if (p.inPalmas && p.location) {
+    showToast(`🌴 ${p.shortName || p.name} en Palmas (también en ${p.location === "zoom" ? "Zoom" : "Salón"} • sin doble conteo)`);
+  } else {
+    showToast(p.inPalmas ? `🌴 ${p.shortName || p.name} en Palmas de Vino` : `${p.shortName || p.name} retirado de Palmas de Vino`);
+  }
+}
+
+export function openPalmasModal() {
+  const lugarEl = document.getElementById("palmas-lugar-input");
+  const horarioEl = document.getElementById("palmas-horario-input");
+  const notasEl = document.getElementById("palmas-notas-input");
+  const searchEl = document.getElementById("palmas-search-input");
+
+  if (lugarEl) lugarEl.value = state.palmasSession.lugar || "";
+  if (horarioEl) horarioEl.value = state.palmasSession.horario || "";
+  if (notasEl) notasEl.value = state.palmasSession.notas || "";
+  if (searchEl) searchEl.value = "";
+
+  renderPalmasPeopleList("");
+  document.getElementById("modal-palmas")?.classList.remove("hidden");
+}
+
+export function savePalmasMeta() {
+  state.palmasSession = {
+    lugar: (document.getElementById("palmas-lugar-input")?.value || "").trim() || "Casa Comunal - Corregimiento Palmas de Vino",
+    horario: (document.getElementById("palmas-horario-input")?.value || "").trim() || "Domingos 8:30 am",
+    notas: (document.getElementById("palmas-notas-input")?.value || "").trim()
+  };
+  triggerRefreshUI();
+  showToast("🌴 Datos de Palmas de Vino guardados.");
+}
+
+export function clearPalmasSession() {
+  if (!confirm("¿Borrar el registro de asistencia y notas de Palmas de Vino para esta fecha?\n\nNo afectará la asistencia del Salón Principal ni de Zoom.")) return;
+  state.members.forEach(m => { m.inPalmas = false; });
+  state.palmasSession.notas = "";
+  const notasEl = document.getElementById("palmas-notas-input");
+  if (notasEl) notasEl.value = "";
+  triggerRefreshUI();
+  renderPalmasPeopleList("");
+  showToast("🗑️ Registro de Palmas de Vino borrado para esta fecha.");
+}
+
+export function renderPalmasPeopleList(val) {
+  const box = document.getElementById("palmas-people-results");
+  if (!box) return;
+  box.innerHTML = "";
+
+  const palmasAll = state.members.filter(m => m.inPalmas);
+  const palmasBoth = palmasAll.filter(m => !!m.location);
+  const palmasOnly = palmasAll.length - palmasBoth.length;
+
+  const summaryEl = document.getElementById("palmas-modal-summary");
+  if (summaryEl) {
+    summaryEl.innerHTML = `Total Palmas: <strong style="color:#34d399;">${palmasAll.length}</strong> • Solo Palmas: <strong style="color:#fff;">${palmasOnly}</strong>${palmasBoth.length > 0 ? ` • <span style="color:#fbbf24;">En ambos lugares: ${palmasBoth.length} (no suma doble)</span>` : ""}`;
+  }
+
+  const term = cleanStr(val !== undefined ? val : document.getElementById("palmas-search-input")?.value);
+  const filtered = state.members.filter(a =>
+    !term ||
+    cleanStr(a.name).includes(term) ||
+    cleanStr(a.shortName).includes(term) ||
+    cleanStr(a.family).includes(term) ||
+    cleanStr(a.visitorNote).includes(term)
+  );
+
+  filtered.sort((a, b) => (b.inPalmas ? 1 : 0) - (a.inPalmas ? 1 : 0));
+
+  filtered.forEach(a => {
+    const isP = !!a.inPalmas;
+    const alsoOther = !!a.location;
+    const vis = isVisitor(a);
+    const otherFam = !vis
+      ? state.members.filter(m => m.hogarId === a.hogarId && m.id !== a.id && !isVisitor(m) && !m.inPalmas)
+      : [];
+
+    const row = document.createElement("div");
+    row.style.cssText = `width: 100%; padding: 8px 10px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; border: 1px solid ${isP ? "#059669" : "#1e293b"}; background-color: ${isP ? "rgba(6, 78, 59, 0.55)" : "#020617"}; color: #fff;`;
+
+    const sub = vis
+      ? `Visitante${a.visitorNote ? " • " + a.visitorNote : ""}`
+      : `${a.family} • ${a.group}`;
+    const overlapTag = alsoOther
+      ? `<span style="font-size: 8.5px; padding: 1px 5px; border-radius: 4px; background-color: #78350f; color: #fde68a; font-weight: 800;">También en ${a.location === "zoom" ? "Zoom" : "Salón"}</span>`
+      : "";
+
+    row.innerHTML = `
+      <div style="min-width: 0; flex: 1; cursor: pointer;">
+        <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+          <strong style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${a.shortName || a.name}</strong>
+          ${overlapTag}
+        </div>
+        <div style="font-size: 9.5px; color: #94a3b8;">${sub}</div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+        ${!isP && otherFam.length > 0 ? `<button class="btn btn-teal btn-palmas-fam" style="padding: 5px 7px; font-size: 10px;">+ Flia (${otherFam.length + 1})</button>` : ""}
+        <button class="btn ${isP ? "btn-emerald" : "btn-dark"} btn-palmas-one" style="padding: 6px 9px; font-size: 10.5px;">${isP ? "✓ Palmas" : "+ Palmas"}</button>
+      </div>
+    `;
+
+    const toggleOne = () => {
+      togglePalmasPerson(a.id);
+      renderPalmasPeopleList(term);
+    };
+    row.firstElementChild.onclick = toggleOne;
+    row.querySelector(".btn-palmas-one").onclick = toggleOne;
+
+    const famBtn = row.querySelector(".btn-palmas-fam");
+    if (famBtn) {
+      famBtn.onclick = (e) => {
+        e.stopPropagation();
+        [a, ...otherFam].forEach(m => { m.inPalmas = true; });
+        triggerRefreshUI();
+        showToast(`🌴 Flia. ${a.family} marcada en Palmas de Vino`);
+        renderPalmasPeopleList(term);
+      };
+    }
+    box.appendChild(row);
+  });
 }
 
 export function quickAddZoomPerson(id) {
@@ -145,20 +272,23 @@ export function setStatusFilter(st) {
 }
 
 function createDirectoryPersonRow(a) {
-  const isPlaced = !!a.location;
-  const isUnseatedHall = isPlaced && a.location !== "zoom" && !a.seatId;
+  const isPlaced = !!a.location || !!a.inPalmas;
+  const isUnseatedHall = !!a.location && a.location !== "zoom" && !a.seatId;
   const vis = isVisitor(a);
 
   const item = document.createElement("div");
-  item.style.cssText = `padding: 8px 10px; border-radius: 10px; border: ${isUnseatedHall ? "1px solid #d97706" : "1px solid #1e293b"}; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; background-color: ${isPlaced ? "rgba(2, 6, 23, 0.72)" : "#020617"};`;
+  item.style.cssText = `padding: 8px 10px; border-radius: 10px; border: ${isUnseatedHall ? "1px solid #d97706" : (a.inPalmas ? "1px solid #059669" : "1px solid #1e293b")}; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; background-color: ${isPlaced ? "rgba(2, 6, 23, 0.72)" : "#020617"};`;
 
   let locBadge = "";
   if (a.location === "zoom") {
-    locBadge = `<span style="font-size: 9.5px; font-weight: 800; padding: 3px 6px; border-radius: 6px; background-color: #172554; color: #60a5fa; border: 1px solid #1d4ed8;">Zoom</span>`;
+    locBadge += `<span style="font-size: 9px; font-weight: 800; padding: 3px 5px; border-radius: 6px; background-color: #172554; color: #60a5fa; border: 1px solid #1d4ed8;">Zoom</span>`;
   } else if (isUnseatedHall) {
-    locBadge = `<button onclick="startPlacementMode('${a.id}', true)" class="btn btn-amber" style="padding: 4px 7px; font-size: 10px;" title="Toca para elegir su silla en el mapa">🪑 Ubicar</button>`;
+    locBadge += `<button onclick="startPlacementMode('${a.id}', true)" class="btn btn-amber" style="padding: 4px 6px; font-size: 9.5px;" title="Toca para elegir su silla en el mapa">🪑 Ubicar</button>`;
   } else if (a.location) {
-    locBadge = `<span style="font-size: 9.5px; font-weight: 800; padding: 3px 6px; border-radius: 6px; background-color: #082f49; color: #38bdf8; border: 1px solid #0284c7;">${formatSeatShort(a.seatId)}</span>`;
+    locBadge += `<span style="font-size: 9px; font-weight: 800; padding: 3px 5px; border-radius: 6px; background-color: #082f49; color: #38bdf8; border: 1px solid #0284c7;">${formatSeatShort(a.seatId)}</span>`;
+  }
+  if (a.inPalmas) {
+    locBadge += `<span style="font-size: 9px; font-weight: 800; padding: 3px 5px; border-radius: 6px; background-color: #064e3b; color: #6ee7b7; border: 1px solid #059669;">🌴 Palmas</span>`;
   }
 
   const subLine = vis
@@ -170,14 +300,15 @@ function createDirectoryPersonRow(a) {
       <div style="font-weight: 700; color: ${isPlaced ? "#94a3b8" : "#fff"}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${a.shortName || a.name}</div>
       <div style="font-size: 9.5px; color: #64748b;">${subLine} ${isUnseatedHall ? '• <span style="color:#fbbf24;">En Salón (sin silla)</span>' : ""}</div>
     </div>
-    <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
-      <button onclick="editMemberModal('${a.id}')" class="btn btn-dark" style="padding: 5px 7px; font-size: 10px;" title="Editar datos">✏️</button>
+    <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
+      <button onclick="editMemberModal('${a.id}')" class="btn btn-dark" style="padding: 5px 6px; font-size: 10px;" title="Editar datos">✏️</button>
       ${isPlaced ? `
         ${locBadge}
         <button onclick="unseatPerson('${a.id}')" class="btn btn-rose" style="padding: 5px 7px; font-size: 10px;" title="Quitar asistencia">✕</button>
       ` : `
-        <button onclick="markPresentUnseated('${a.id}', 'main')" class="btn btn-indigo" style="padding: 6px 9px; font-size: 10.5px;">✓ Salón</button>
-        <button onclick="quickAddZoomPerson('${a.id}')" class="btn btn-emerald" style="padding: 6px 8px; font-size: 10.5px;" title="Marcar en Zoom">📹</button>
+        <button onclick="markPresentUnseated('${a.id}', 'main')" class="btn btn-indigo" style="padding: 6px 8px; font-size: 10px;">✓ Salón</button>
+        <button onclick="togglePalmasPerson('${a.id}')" class="btn btn-teal" style="padding: 6px 7px; font-size: 10px;" title="Marcar en Palmas de Vino">🌴</button>
+        <button onclick="quickAddZoomPerson('${a.id}')" class="btn btn-emerald" style="padding: 6px 7px; font-size: 10px;" title="Marcar en Zoom">📹</button>
       `}
     </div>
   `;
@@ -202,8 +333,8 @@ export function renderDirectory() {
 
     let matchesStatus = true;
     if (!isSearching) {
-      if (state.currentFilterStatus === "PENDING") matchesStatus = !a.location;
-      if (state.currentFilterStatus === "PLACED") matchesStatus = !!a.location;
+      if (state.currentFilterStatus === "PENDING") matchesStatus = !a.location && !a.inPalmas;
+      if (state.currentFilterStatus === "PLACED") matchesStatus = !!a.location || !!a.inPalmas;
     }
 
     const matchesSearch =

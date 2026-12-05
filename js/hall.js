@@ -95,13 +95,30 @@ export function bindGlobalDragListeners() {
   if (dragListenersBound) return;
   dragListenersBound = true;
 
-  // Eventos TÁCTILES nativos (evitan pull-to-refresh y cancelaciones en tablets Android/iPad)
+  // Eventos TÁCTILES nativos (evitan pull-to-refresh y permiten scroll horizontal en la bandeja Por Ubicar)
   window.addEventListener("touchmove", (e) => {
     if (!dragState || dragState.mode !== "touch") return;
     if (e.touches.length !== 1) { cleanupDrag(); return; }
-    // Bloquear scroll y recarga nativa mientras se arrastra una silla ocupada o chip
-    if (e.cancelable) e.preventDefault();
     const t = e.touches[0];
+
+    if (dragState.isChip && !dragState.active) {
+      const dx = t.clientX - dragState.startX;
+      const dy = t.clientY - dragState.startY;
+      // Si el usuario desliza de lado en la bandeja, dejar hacer scroll normal para ver todos los nombres
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+        cleanupDrag();
+        return;
+      }
+      // Solo activar arrastre de chip si hala hacia abajo (hacia el mapa de sillas)
+      if (dy > 12 && dy > Math.abs(dx)) {
+        if (e.cancelable) e.preventDefault();
+        activateDragVisual(t.clientX, t.clientY);
+      }
+      return;
+    }
+
+    // En sillas ocupadas o cuando el arrastre ya inició: bloquear scroll y mover
+    if (e.cancelable) e.preventDefault();
     updateDragPosition(t.clientX, t.clientY);
   }, { passive: false });
 
@@ -131,7 +148,7 @@ export function bindGlobalDragListeners() {
   });
 }
 
-function attachDragHandlers(el, memberId, sourceSeatId) {
+function attachDragHandlers(el, memberId, sourceSeatId, isChip = false) {
   el.addEventListener("contextmenu", (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -144,6 +161,7 @@ function attachDragHandlers(el, memberId, sourceSeatId) {
     cleanupDrag();
     dragState = {
       mode: "touch",
+      isChip: !!isChip,
       memberId,
       sourceSeatId: sourceSeatId || null,
       startX: t.clientX,
@@ -160,6 +178,7 @@ function attachDragHandlers(el, memberId, sourceSeatId) {
     cleanupDrag();
     dragState = {
       mode: "mouse",
+      isChip: !!isChip,
       memberId,
       sourceSeatId: sourceSeatId || null,
       startX: e.clientX,
@@ -247,15 +266,25 @@ export function placeOrSwapMemberInSeat(memberId, targetSeatId, targetSeatType) 
   triggerRefreshUI();
 }
 
+export function toggleUnseatedTrayExpand() {
+  state.isUnseatedTrayExpanded = !state.isUnseatedTrayExpanded;
+  renderUnseatedTray();
+}
+
 export function renderUnseatedTray() {
   const wrap = document.getElementById("unseated-tray-wrap");
   const chipsBox = document.getElementById("unseated-tray-chips");
   const cntEl = document.getElementById("unseated-tray-count");
+  const toggleBtn = document.getElementById("btn-toggle-unseated-expand");
   const badgeHall = document.getElementById("badge-unseated-hall");
   if (!wrap || !chipsBox) return;
 
   const unseated = state.members.filter(m => m.location && m.location !== "zoom" && !m.seatId);
   if (cntEl) cntEl.innerText = unseated.length;
+  wrap.classList.toggle("expanded", !!state.isUnseatedTrayExpanded);
+  if (toggleBtn) {
+    toggleBtn.innerText = state.isUnseatedTrayExpanded ? "▲ Compactar" : `▼ Ver todos (${unseated.length})`;
+  }
 
   if (badgeHall) {
     if (unseated.length > 0) {
@@ -288,7 +317,7 @@ export function renderUnseatedTray() {
       if (suppressNextChairClick) return;
       startPlacementMode(m.id, false);
     };
-    attachDragHandlers(chip, m.id, null);
+    attachDragHandlers(chip, m.id, null, true);
     chipsBox.appendChild(chip);
   });
 }

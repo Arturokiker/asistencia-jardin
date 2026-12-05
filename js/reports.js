@@ -8,11 +8,17 @@ export function openReportModal() {
 
   const presencialMembers = state.members.filter(a => a.location && a.location !== "zoom");
   const zoomMembers = state.members.filter(a => a.location === "zoom");
-  const allPresent = state.members.filter(a => a.location);
-  const allAbsent = state.members.filter(a => !a.location);
+  const palmasMembers = state.members.filter(a => a.inPalmas);
+  const overlapMembers = state.members.filter(a => a.inPalmas && !!a.location);
+  const palmasOnlyCount = palmasMembers.length - overlapMembers.length;
+
+  // Presentes ÚNICOS (deduplicados para reporte oficial a la Sucursal — nadie cuenta doble)
+  const allPresent = state.members.filter(a => !!a.location || !!a.inPalmas);
+  const allAbsent = state.members.filter(a => !a.location && !a.inPalmas);
 
   const totalPresential = presencialMembers.length;
   const totalZoom = zoomMembers.length;
+  const totalPalmas = palmasMembers.length;
   const grandTotal = allPresent.length;
 
   const totalPubs = allPresent.filter(a => a.role !== "Menor" && !isVisitor(a)).length;
@@ -55,7 +61,16 @@ export function openReportModal() {
             if (person.role === "Menor") { roleTag = " (Menor)"; mCount++; }
             else { gPubs++; pPresentTotal++; }
 
-            const locTag = isGlobal ? (person.location === "zoom" ? " [Zoom]" : "") : "";
+            let locTag = "";
+            if (isGlobal) {
+              if (person.inPalmas && person.location) {
+                locTag = person.location === "zoom" ? " [Zoom + Palmas de Vino]" : " [Salón + Palmas de Vino]";
+              } else if (person.inPalmas) {
+                locTag = " [Palmas de Vino]";
+              } else if (person.location === "zoom") {
+                locTag = " [Zoom]";
+              }
+            }
             const prefix = pIdx === 0 ? "- " : "------ ";
             text += `${prefix}${globalNum}. ${person.shortName || person.name}${roleTag}${locTag}\n`;
             globalNum++;
@@ -88,7 +103,16 @@ export function openReportModal() {
         const roleTag = isVis ? " (Visitante)" : " (Menor)";
         if (isVis) vCount++;
         else mCount++;
-        const locTag = isGlobal ? (person.location === "zoom" ? " [Zoom]" : "") : "";
+        let locTag = "";
+        if (isGlobal) {
+          if (person.inPalmas && person.location) {
+            locTag = person.location === "zoom" ? " [Zoom + Palmas de Vino]" : " [Salón + Palmas de Vino]";
+          } else if (person.inPalmas) {
+            locTag = " [Palmas de Vino]";
+          } else if (person.location === "zoom") {
+            locTag = " [Zoom]";
+          }
+        }
         text += `- ${globalNum}. ${person.shortName || person.name}${roleTag}${locTag}\n`;
         globalNum++;
       });
@@ -100,10 +124,16 @@ export function openReportModal() {
 
   const fullData = buildDetailedGroupSections(allPresent, true);
   let r_all = `*REPORTE DE ASISTENCIA - CONGREGACIÓN JARDÍN*\n*Fecha:* ${d}\n*Reunión:* ${t}\n*Hora:* ${time}\n\n`;
-  r_all += `📊 *CONSOLIDADO GENERAL*\n`;
-  r_all += `• Salón (Presencial): *${totalPresential}*\n`;
+  r_all += `📊 *CONSOLIDADO GENERAL (PARA SUCURSAL)*\n`;
+  r_all += `• Salón Principal (Presencial): *${totalPresential}*\n`;
   r_all += `• Zoom (Virtual): *${totalZoom}*\n`;
-  r_all += `🔥 *GRAN TOTAL PRESENTES:* *${grandTotal}*\n`;
+  if (totalPalmas > 0) {
+    r_all += `• Grupo Palmas de Vino: *${totalPalmas}* (${state.palmasSession.horario || "Domingos 8:30 am"} • ${state.palmasSession.lugar || "Casa Comunal"})\n`;
+    if (overlapMembers.length > 0) {
+      r_all += `  ↪ Solo Palmas: ${palmasOnlyCount} | En ambos lugares: ${overlapMembers.length} _(descontados para no contar doble)_\n`;
+    }
+  }
+  r_all += `🔥 *GRAN TOTAL SUCURSAL (ÚNICOS):* *${grandTotal}*\n`;
   r_all += `• Publicadores Presentes: *${totalPubs}*\n`;
   r_all += `• Menores Presentes: *${totalMenores}*\n`;
   r_all += `• Visitantes Presentes: *${totalVisitantes}*\n`;
@@ -127,20 +157,40 @@ export function openReportModal() {
   r_salon += `*Total Publicadores = ${salonData.pPresentTotal}*\n\n`;
   r_salon += `*TOTAL ASISTENCIA SALÓN:* ${salonData.totalCount}`;
 
+  const palmasData = buildDetailedGroupSections(palmasMembers, false);
+  let r_palmas = `*REPORTE GRUPO PALMAS DE VINO*\n*Fecha:* ${d}\n*Horario:* ${state.palmasSession.horario || "Domingos 8:30 am"}\n*Lugar:* ${state.palmasSession.lugar || "Casa Comunal - Corregimiento Palmas de Vino"}\n`;
+  if (state.palmasSession.notas) r_palmas += `*Notas:* ${state.palmasSession.notas}\n`;
+  r_palmas += `\n`;
+  if (palmasMembers.length === 0) {
+    r_palmas += `_(Sin asistentes registrados en Palmas de Vino para esta fecha)_\n`;
+  } else {
+    palmasMembers.forEach((p, idx) => {
+      const tag = p.location ? ` _(también en ${p.location === "zoom" ? "Zoom" : "Salón"})_` : "";
+      const roleTag = isVisitor(p) ? " (Visitante)" : (p.role === "Menor" ? " (Menor)" : "");
+      r_palmas += `${idx + 1}. ${p.shortName || p.name}${roleTag}${tag}\n`;
+    });
+    r_palmas += `\n*Total Palmas de Vino:* ${totalPalmas}\n`;
+    r_palmas += `• Publicadores: ${palmasData.pPresentTotal} | Menores: ${palmasData.mCount} | Visitantes: ${palmasData.vCount}\n`;
+    if (overlapMembers.length > 0) {
+      r_palmas += `⚠️ *Nota Sucursal:* ${overlapMembers.length} asistente(s) también estuvieron en Salón/Zoom y ya fueron deduplicados en el Gran Total.\n`;
+    }
+  }
+
   let r1 = `--- REPORTE 1: EVALUACIÓN Y ANÁLISIS INTERNO ---\n\n`;
   r1 += `1. Conexiones Excluidas de Cabina / Operativas:\n   - Audio/Vídeo Salón del Reino (Cabina de transmisión)\n   - Anfitrión / Acomodador\n\n`;
-  r1 += `2. Balance General:\n`;
+  r1 += `2. Balance General (Sucursal):\n`;
   r1 += `   - Presencial en Salón: ${totalPresential}\n`;
   r1 += `   - Virtual en Zoom: ${totalZoom}\n`;
-  r1 += `   - Gran Total Presentes: ${grandTotal}\n`;
+  r1 += `   - Grupo Palmas de Vino: ${totalPalmas}${overlapMembers.length > 0 ? ` (${overlapMembers.length} también en Salón/Zoom, no duplicados)` : ""}\n`;
+  r1 += `   - Gran Total Únicos (Sucursal): ${grandTotal}\n`;
   r1 += `   - Total Publicadores Faltantes: ${fullData.pAbsentTotal}\n`;
 
   let r3 = `--- REPORTE 3: VALIDACIÓN Y APRENDIZAJE ---\n\n`;
   r3 += `1. Conexiones operativas excluidas del conteo normativo.\n`;
-  r3 += `2. Salvedades de WhatsApp cruzadas contra presencia en Zoom.\n`;
+  r3 += `2. Asistencia de Palmas de Vino integrada y deduplicada automáticamente para el informe a la Sucursal.\n`;
   r3 += `3. Nombres cortos y roles cotejados contra la Base de Datos maestra.\n`;
 
-  state.generatedReports = { r_all, r_zoom, r_salon, r1, r3 };
+  state.generatedReports = { r_all, r_zoom, r_salon, r_palmas, r1, r3 };
 
   const modal = document.getElementById("modal-report-view");
   const textarea = document.getElementById("report-output-textarea");
