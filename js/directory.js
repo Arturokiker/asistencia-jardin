@@ -7,7 +7,7 @@ import {
   formatSeatShort,
   showToast,
   triggerRefreshUI
-} from "./state.js?v=20261205b";
+} from "./state.js?v=20261205c";
 
 export function markPresentUnseated(id, loc = "main") {
   const p = state.members.find(a => a.id === id);
@@ -331,6 +331,18 @@ export function setFilterGroup(g) {
   renderDirectory();
 }
 
+export function setDirSortField(field) {
+  state.dirSortField = field || "family";
+  renderDirectory();
+}
+
+export function toggleDirSortDir() {
+  state.dirSortDir = state.dirSortDir === "asc" ? "desc" : "asc";
+  const btn = document.getElementById("dir-sort-dir-btn");
+  if (btn) btn.innerText = state.dirSortDir === "asc" ? "▲ A-Z" : "▼ Z-A";
+  renderDirectory();
+}
+
 export function setStatusFilter(st) {
   state.currentFilterStatus = st;
   const map = [
@@ -429,22 +441,60 @@ export function renderDirectory() {
     return;
   }
 
+  const sortField = state.dirSortField || "family";
+  const mult = state.dirSortDir === "desc" ? -1 : 1;
+  const sortPerson = (a, b) => {
+    if (sortField === "pending") {
+      const pa = (!a.location && !a.inPalmas) ? 0 : 1;
+      const pb = (!b.location && !b.inPalmas) ? 0 : 1;
+      if (pa !== pb) return (pa - pb) * mult;
+    } else if (sortField === "group") {
+      const gDiff = (a.group || "zzz").localeCompare(b.group || "zzz", "es", { sensitivity: "base" }) * mult;
+      if (gDiff !== 0) return gDiff;
+    } else if (sortField === "name") {
+      return (a.shortName || a.name || "").localeCompare(b.shortName || b.name || "", "es", { sensitivity: "base" }) * mult;
+    }
+    const fDiff = (a.family || "zzz").localeCompare(b.family || "zzz", "es", { sensitivity: "base" }) * mult;
+    if (fDiff !== 0) return fDiff;
+    return (a.shortName || a.name || "").localeCompare(b.shortName || b.name || "", "es", { sensitivity: "base" }) * mult;
+  };
+
   if (state.isFamilyGroupView && !isSearching) {
     const grouped = {};
     filtered.forEach(m => {
       // Visitantes siempre van como entradas individuales (no agrupados en hogares de publicadores)
       const key = isVisitor(m) ? `VIS_${m.id}` : (m.hogarId || m.id);
-      if (!grouped[key]) grouped[key] = { hogarId: m.hogarId, family: m.family || "Individual", isVis: isVisitor(m), items: [] };
+      if (!grouped[key]) grouped[key] = { hogarId: m.hogarId, family: m.family || "Individual", group: m.group || "", isVis: isVisitor(m), items: [] };
       grouped[key].items.push(m);
     });
 
-    Object.values(grouped).forEach(fam => {
+    const famList = Object.values(grouped);
+    famList.forEach(f => f.items.sort(sortPerson));
+    famList.sort((fa, fb) => {
+      if (sortField === "pending") {
+        const pa = fa.items.some(m => !m.location && !m.inPalmas) ? 0 : 1;
+        const pb = fb.items.some(m => !m.location && !m.inPalmas) ? 0 : 1;
+        if (pa !== pb) return (pa - pb) * mult;
+      } else if (sortField === "group") {
+        const gDiff = (fa.group || "zzz").localeCompare(fb.group || "zzz", "es", { sensitivity: "base" }) * mult;
+        if (gDiff !== 0) return gDiff;
+      } else if (sortField === "name") {
+        const na = fa.items[0]?.shortName || fa.items[0]?.name || "";
+        const nb = fb.items[0]?.shortName || fb.items[0]?.name || "";
+        return na.localeCompare(nb, "es", { sensitivity: "base" }) * mult;
+      }
+      const faLabel = fa.isVis ? (fa.items[0]?.shortName || fa.items[0]?.name || "") : fa.family;
+      const fbLabel = fb.isVis ? (fb.items[0]?.shortName || fb.items[0]?.name || "") : fb.family;
+      return faLabel.localeCompare(fbLabel, "es", { sensitivity: "base" }) * mult;
+    });
+
+    famList.forEach(fam => {
       if (fam.isVis || fam.items.length === 1) {
         container.appendChild(createDirectoryPersonRow(fam.items[0]));
         return;
       }
 
-      const pendingCount = fam.items.filter(m => !m.location).length;
+      const pendingCount = fam.items.filter(m => !m.location && !m.inPalmas).length;
       const famCard = document.createElement("div");
       famCard.style.cssText = "background-color: rgba(15, 23, 42, 0.9); border: 1px solid #334155; border-radius: 12px; padding: 7px; display: flex; flex-direction: column; gap: 5px;";
 
@@ -466,6 +516,7 @@ export function renderDirectory() {
       container.appendChild(famCard);
     });
   } else {
+    filtered.sort(sortPerson);
     filtered.forEach(a => container.appendChild(createDirectoryPersonRow(a)));
   }
 }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Control de Asistencia - Congregación Jardín</title>
-  <link rel="stylesheet" href="./css/styles.css?v=20261205b">
+  <link rel="stylesheet" href="./css/styles.css?v=20261205c">
 </head>
 <body>
 
@@ -175,6 +175,16 @@
           <button onclick="setStatusFilter('ALL')" id="st-filter-all" style="padding: 6px 4px; border-radius: 7px; font-weight: 700; background-color: #4f46e5; color: #fff; border: none; cursor: pointer;">Todos (<span id="st-cnt-all">0</span>)</button>
           <button onclick="setStatusFilter('PENDING')" id="st-filter-pen" style="padding: 6px 4px; border-radius: 7px; font-weight: 600; color: #94a3b8; background: transparent; border: none; cursor: pointer;">Faltan (<span id="st-cnt-pen">0</span>)</button>
           <button onclick="setStatusFilter('PLACED')" id="st-filter-pla" style="padding: 6px 4px; border-radius: 7px; font-weight: 600; color: #94a3b8; background: transparent; border: none; cursor: pointer;">Presentes (<span id="st-cnt-pla">0</span>)</button>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 4px;">
+          <select id="dir-sort-select" onchange="setDirSortField(this.value)" style="flex: 1; padding: 6px 8px; font-size: 11px; background-color: #020617; border: 1px solid #334155; border-radius: 8px; color: #cbd5e1; font-weight: 700; outline: none;">
+            <option value="family">Orden: Apellido / Familia (A-Z)</option>
+            <option value="name">Orden: Primer Nombre (A-Z)</option>
+            <option value="pending">Orden: Faltan primero</option>
+            <option value="group">Orden: Por Grupo</option>
+          </select>
+          <button onclick="toggleDirSortDir()" id="dir-sort-dir-btn" class="btn btn-dark" style="padding: 6px 9px; font-size: 10px; white-space: nowrap;">▲ A-Z</button>
         </div>
       </div>
 
@@ -785,6 +795,6 @@
     <span id="toast-txt">Notificación</span>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261205b"></script>
+  <script type="module" src="./js/main.js?v=20261205c"></script>
 </body>
 </html>

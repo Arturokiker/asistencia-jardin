@@ -1,6 +1,6 @@
 // Estado centralizado, utilidades, persistencia local y sincronización Firestore en tiempo real
-import { CONGREGATION_ID, getOrInitDb, doc, setDoc, getDoc, onSnapshot } from "./firebase-config.js?v=20261205b";
-import { defaultSeedHogares, defaultSeedMembers } from "./seed-data.js?v=20261205b";
+import { CONGREGATION_ID, getOrInitDb, doc, setDoc, getDoc, onSnapshot } from "./firebase-config.js?v=20261205c";
+import { defaultSeedHogares, defaultSeedMembers } from "./seed-data.js?v=20261205c";
 
 export const myClientId = "client_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7);
 
@@ -54,6 +54,8 @@ export const state = {
   currentFilterGroup: "TODOS",
   currentFilterStatus: "ALL",
   currentSearchTerm: "",
+  dirSortField: "family",
+  dirSortDir: "asc",
   selectedSeatId: null,
   selectedSeatType: "main",
   highlightedCandidateId: null,

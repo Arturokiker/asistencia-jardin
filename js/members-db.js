@@ -8,7 +8,7 @@ import {
   getGroupShortLabel,
   showToast,
   triggerRefreshUI
-} from "./state.js?v=20261205b";
+} from "./state.js?v=20261205c";
 
 export function renderDynamicGroupControls() {
   const groups = state.serviceGroups;
