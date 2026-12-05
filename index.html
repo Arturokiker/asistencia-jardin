@@ -368,6 +368,7 @@
         <p style="font-size: 9.5px; color: #94a3b8;">Sincronizado en tiempo real (<span id="db-members-count-txt">76</span> integrantes)</p>
       </div>
       <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+        <button onclick="openManageGroupsModal()" class="btn btn-teal" style="font-size: 10.5px;">⚙️ Grupos</button>
         <button onclick="toggleRestructureMode()" id="btn-toggle-restructure" class="btn btn-amber" style="font-size: 10.5px;">⚡ Reestructurar Grupos</button>
         <button onclick="openEditMemberModal(null)" class="btn btn-indigo" style="font-size: 10.5px;">+ Nuevo</button>
         <button onclick="downloadCSV()" class="btn btn-dark" style="font-size: 10.5px;">📊 CSV</button>
@@ -538,16 +539,60 @@
         </div>
       </div>
 
-      <!-- Buscador rápido de asistentes en Palmas de Vino -->
-      <div style="position: relative; margin-bottom: 6px; flex-shrink: 0;">
-        <input type="text" id="palmas-search-input" oninput="window.renderPalmasPeopleList(this.value)" placeholder="Buscar hermano, familia o visitante para marcar en Palmas..." style="width: 100%; padding: 8px 10px 8px 28px; font-size: 12px; background-color: #020617; border: 2px solid #059669; border-radius: 10px; color: #fff; outline: none;">
-        <span style="position: absolute; left: 9px; top: 9px; color: #34d399; font-size: 12px;">🔍</span>
+      <!-- Buscador + Clasificación y Filtros de Palmas de Vino -->
+      <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; flex-shrink: 0;">
+        <div style="position: relative;">
+          <input type="text" id="palmas-search-input" oninput="window.renderPalmasPeopleList(this.value)" placeholder="Buscar hermano, familia o visitante..." style="width: 100%; padding: 8px 10px 8px 28px; font-size: 12px; background-color: #020617; border: 2px solid #059669; border-radius: 10px; color: #fff; outline: none;">
+          <span style="position: absolute; left: 9px; top: 9px; color: #34d399; font-size: 12px;">🔍</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background-color: #020617; padding: 3px; border-radius: 9px; border: 1px solid #1e293b; font-size: 10.5px;">
+          <button onclick="setPalmasFilterStatus('UNMARKED')" id="palmas-tab-unmarked" style="padding: 6px 4px; border-radius: 7px; font-weight: 700; background: transparent; color: #94a3b8; border: none; cursor: pointer;">Sin marcar (0)</button>
+          <button onclick="setPalmasFilterStatus('PALMAS')" id="palmas-tab-palmas" style="padding: 6px 4px; border-radius: 7px; font-weight: 700; background: transparent; color: #94a3b8; border: none; cursor: pointer;">En Palmas (0)</button>
+          <button onclick="setPalmasFilterStatus('ALL')" id="palmas-tab-all" style="padding: 6px 4px; border-radius: 7px; font-weight: 700; background-color: #059669; color: #fff; border: none; cursor: pointer;">Todos (0)</button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+          <select id="palmas-group-filter" onchange="setPalmasFilterGroup(this.value)" style="padding: 6px 8px; font-size: 11px; background-color: #020617; border: 1px solid #334155; border-radius: 8px; color: #a5b4fc; font-weight: 700; outline: none;">
+            <option value="TODOS">Todos los grupos</option>
+          </select>
+          <select id="palmas-sort-select" onchange="setPalmasSortBy(this.value)" style="padding: 6px 8px; font-size: 11px; background-color: #020617; border: 1px solid #334155; border-radius: 8px; color: #6ee7b7; font-weight: 700; outline: none;">
+            <option value="unmarked">Orden: Sin marcar primero</option>
+            <option value="group">Orden: Por Grupo</option>
+            <option value="family">Orden: Por Familia</option>
+            <option value="name">Orden: Alfabético (A-Z)</option>
+          </select>
+        </div>
       </div>
 
       <div id="palmas-people-results" class="no-scrollbar" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
 
       <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #1e293b; font-size: 9.5px; color: #94a3b8; flex-shrink: 0;">
         💡 Quienes asistan tanto a Palmas de Vino como al Salón o Zoom se cuentan <strong>una sola vez</strong> en el total para la Sucursal.
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMINISTRAR GRUPOS DE SERVICIO (AGREGAR, RENOMBRAR, QUITAR) -->
+  <div id="modal-manage-groups" class="modal-overlay hidden" onclick="if(event.target===this) closeModal('modal-manage-groups')">
+    <div class="modal-sheet modal-sheet-mobile" style="max-width: 480px;">
+      <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e293b; padding-bottom: 8px; margin-bottom: 10px; flex-shrink: 0;">
+        <div>
+          <h3 style="font-size: 13.5px; font-weight: 800; color: #fff;">⚙️ Administrar Grupos de Servicio</h3>
+          <p style="font-size: 10px; color: #94a3b8;">Agrega, renombra o quita grupos (se sincroniza en vivo)</p>
+        </div>
+        <button onclick="closeModal('modal-manage-groups')" class="btn btn-dark" style="padding: 5px 9px; font-size: 11px;">✕ Cerrar</button>
+      </div>
+
+      <div style="display: flex; gap: 6px; margin-bottom: 10px; flex-shrink: 0;">
+        <input type="text" id="new-group-name-input" placeholder="Nombre del nuevo grupo (ej: Grupo 6)..." onkeydown="if(event.key==='Enter') addServiceGroup()" style="flex: 1; padding: 8px 10px; font-size: 12px; background-color: #020617; border: 1.5px solid #14b8a6; border-radius: 9px; color: #fff; outline: none;">
+        <button onclick="addServiceGroup()" class="btn btn-emerald" style="padding: 8px 12px; font-size: 11px;">+ Agregar</button>
+      </div>
+
+      <div id="manage-groups-list" class="no-scrollbar" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;"></div>
+
+      <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e293b; font-size: 9.5px; color: #94a3b8; flex-shrink: 0;">
+        💡 Si quitas un grupo que todavía tiene integrantes, la app te pedirá elegir a qué grupo moverlos para no perder a nadie.
       </div>
     </div>
   </div>

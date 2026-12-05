@@ -33,13 +33,12 @@ export function openReportModal() {
     let mCount = 0;
     let vCount = 0;
 
-    for (let g = 1; g <= 5; g++) {
-      const gKey = `Grupo ${g}`;
-      // Visitantes nunca se incluyen en Grupos 1-5
+    state.serviceGroups.forEach((gKey) => {
+      // Visitantes nunca se incluyen en Grupos de servicio
       const gPresent = attendeesSubset.filter(a => !isVisitor(a) && a.group === gKey);
       const gAbsent = allAbsent.filter(a => !isVisitor(a) && a.group === gKey && a.role !== "Menor");
 
-      text += `*GRUPO ${g}*\n`;
+      text += `*${gKey.toUpperCase()}*\n`;
 
       if (gPresent.length > 0) {
         let gPubs = 0;
@@ -77,23 +76,23 @@ export function openReportModal() {
           });
         });
 
-        text += `\n*Total Presentes Grupo ${g} = ${gPubs} publicadores*\n`;
+        text += `\n*Total Presentes ${gKey} = ${gPubs} publicadores*\n`;
       } else {
-        text += `- (Sin publicadores presentes)\n*Total Presentes Grupo ${g} = 0*\n`;
+        text += `- (Sin publicadores presentes)\n*Total Presentes ${gKey} = 0*\n`;
       }
 
       if (gAbsent.length > 0) {
         pAbsentTotal += gAbsent.length;
-        text += `\n*Ausentes Grupo ${g} (${gAbsent.length}):*\n`;
+        text += `\n*Ausentes ${gKey} (${gAbsent.length}):*\n`;
         gAbsent.forEach(abs => {
           text += `  • ${abs.shortName || abs.name}\n`;
         });
       } else {
-        text += `\n*Ausentes Grupo ${g}:* 0 (¡Todos presentes!)\n`;
+        text += `\n*Ausentes ${gKey}:* 0 (¡Todos presentes!)\n`;
       }
 
       text += `\n───────────────────────────\n\n`;
-    }
+    });
 
     const others = attendeesSubset.filter(a => isVisitor(a) || (a.role === "Menor" && (!a.group || a.group === "Menor")));
     if (others.length > 0) {

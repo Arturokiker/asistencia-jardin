@@ -4,15 +4,42 @@ import { defaultSeedHogares, defaultSeedMembers } from "./seed-data.js";
 
 export const myClientId = "client_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7);
 
+export const DEFAULT_SERVICE_GROUPS = ["Grupo 1", "Grupo 2", "Grupo 3", "Grupo 4", "Grupo 5"];
+
+const GROUP_PALETTE = [
+  { bg: "#0284c7", border: "#38bdf8", text: "#38bdf8", color: "#ffffff" },
+  { bg: "#059669", border: "#34d399", text: "#34d399", color: "#ffffff" },
+  { bg: "#d97706", border: "#fde68a", text: "#fbbf24", color: "#ffffff" },
+  { bg: "#9333ea", border: "#c084fc", text: "#c084fc", color: "#ffffff" },
+  { bg: "#db2777", border: "#f472b6", text: "#f472b6", color: "#ffffff" },
+  { bg: "#0891b2", border: "#22d3ee", text: "#22d3ee", color: "#ffffff" },
+  { bg: "#65a30d", border: "#a3e635", text: "#a3e635", color: "#ffffff" },
+  { bg: "#ea580c", border: "#fb923c", text: "#fb923c", color: "#ffffff" }
+];
+
 export const GROUP_COLOR_MAP = {
-  "Grupo 1": { bg: "#0284c7", border: "#38bdf8", color: "#ffffff" },
-  "Grupo 2": { bg: "#059669", border: "#34d399", color: "#ffffff" },
-  "Grupo 3": { bg: "#d97706", border: "#fde68a", color: "#ffffff" },
-  "Grupo 4": { bg: "#9333ea", border: "#c084fc", color: "#ffffff" },
-  "Grupo 5": { bg: "#db2777", border: "#f472b6", color: "#ffffff" },
-  "Visitante": { bg: "#475569", border: "#94a3b8", color: "#ffffff" },
-  "Menor": { bg: "#0d9488", border: "#5eead4", color: "#ffffff" }
+  "Grupo 1": GROUP_PALETTE[0],
+  "Grupo 2": GROUP_PALETTE[1],
+  "Grupo 3": GROUP_PALETTE[2],
+  "Grupo 4": GROUP_PALETTE[3],
+  "Grupo 5": GROUP_PALETTE[4],
+  "Visitante": { bg: "#475569", border: "#94a3b8", text: "#cbd5e1", color: "#ffffff" },
+  "Menor": { bg: "#0d9488", border: "#5eead4", text: "#2dd4bf", color: "#ffffff" }
 };
+
+export function getGroupColor(groupName) {
+  if (groupName === "Visitante") return GROUP_COLOR_MAP.Visitante;
+  if (groupName === "Menor") return GROUP_COLOR_MAP.Menor;
+  const idx = state.serviceGroups.indexOf(groupName);
+  if (idx >= 0) return GROUP_PALETTE[idx % GROUP_PALETTE.length];
+  return GROUP_COLOR_MAP[groupName] || { bg: "#4f46e5", border: "#818cf8", text: "#a5b4fc", color: "#ffffff" };
+}
+
+export function getGroupShortLabel(groupName) {
+  const m = /^Grupo\s+(\d+)$/i.exec((groupName || "").trim());
+  if (m) return `G${m[1]}`;
+  return (groupName || "").length > 9 ? groupName.slice(0, 8) + "…" : groupName;
+}
 
 export const state = {
   db: null,
@@ -20,6 +47,7 @@ export const state = {
   unsubscribeMeetingListener: null,
   members: [],
   hogares: [],
+  serviceGroups: [...DEFAULT_SERVICE_GROUPS],
   zoomConnections: [],
   deletedMemberIds: [],
   savedSessionsIndex: [],
@@ -35,6 +63,9 @@ export const state = {
     horario: "Domingos 8:30 am",
     notas: ""
   },
+  palmasFilterStatus: "UNMARKED",
+  palmasFilterGroup: "TODOS",
+  palmasSortBy: "unmarked",
   dbSortField: "name",
   dbSortDir: "asc",
   isUnseatedTrayExpanded: false,
@@ -205,6 +236,17 @@ export const Storage = {
       try { state.deletedMemberIds = JSON.parse(storedDeleted); } catch { state.deletedMemberIds = []; }
     }
 
+    const storedGroups = localStorage.getItem("asistencia_jardin_groups_v18");
+    if (storedGroups) {
+      try {
+        const parsed = JSON.parse(storedGroups);
+        if (Array.isArray(parsed) && parsed.length > 0) state.serviceGroups = parsed;
+      } catch {}
+    } else {
+      state.serviceGroups = [...DEFAULT_SERVICE_GROUPS];
+      localStorage.setItem("asistencia_jardin_groups_v18", JSON.stringify(state.serviceGroups));
+    }
+
     const storedMembers = localStorage.getItem("asistencia_jardin_members_v18");
     if (storedMembers) {
       try { state.members = JSON.parse(storedMembers); } catch { state.members = JSON.parse(JSON.stringify(defaultSeedMembers)); }
@@ -322,6 +364,7 @@ export const Storage = {
     localStorage.setItem("asistencia_jardin_members_v18", JSON.stringify(state.members));
     localStorage.setItem("asistencia_jardin_hogares_v18", JSON.stringify(state.hogares));
     localStorage.setItem("asistencia_jardin_deleted_v18", JSON.stringify(state.deletedMemberIds));
+    localStorage.setItem("asistencia_jardin_groups_v18", JSON.stringify(state.serviceGroups));
 
     if (!state.isCloudOnline || !state.db) return;
     const dirPayload = {
@@ -329,7 +372,8 @@ export const Storage = {
       clientId: myClientId,
       members: state.members,
       hogares: state.hogares,
-      deletedMemberIds: state.deletedMemberIds
+      deletedMemberIds: state.deletedMemberIds,
+      serviceGroups: state.serviceGroups
     };
     setDoc(doc(state.db, "congregaciones", CONGREGATION_ID, "directorio_maestro", "actual"), dirPayload).catch(console.warn);
   },
@@ -370,10 +414,14 @@ export async function initFirestoreRealtime() {
         state.members = remoteDir.members.filter(m => !state.deletedMemberIds.includes(m.id));
       }
       if (Array.isArray(remoteDir.hogares)) state.hogares = remoteDir.hogares;
+      if (Array.isArray(remoteDir.serviceGroups) && remoteDir.serviceGroups.length > 0) {
+        state.serviceGroups = remoteDir.serviceGroups;
+      }
 
       localStorage.setItem("asistencia_jardin_members_v18", JSON.stringify(state.members));
       localStorage.setItem("asistencia_jardin_hogares_v18", JSON.stringify(state.hogares));
       localStorage.setItem("asistencia_jardin_deleted_v18", JSON.stringify(state.deletedMemberIds));
+      localStorage.setItem("asistencia_jardin_groups_v18", JSON.stringify(state.serviceGroups));
 
       triggerRefreshUI(false);
       showToast("⚡ Directorio actualizado en vivo");

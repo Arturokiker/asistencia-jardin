@@ -67,8 +67,29 @@ export function openPalmasModal() {
   if (notasEl) notasEl.value = state.palmasSession.notas || "";
   if (searchEl) searchEl.value = "";
 
+  // Por defecto mostrar todos clasificados con "Sin marcar primero"
+  state.palmasFilterStatus = "ALL";
+  state.palmasSortBy = "unmarked";
+  const sortSel = document.getElementById("palmas-sort-select");
+  if (sortSel) sortSel.value = "unmarked";
+
   renderPalmasPeopleList("");
   document.getElementById("modal-palmas")?.classList.remove("hidden");
+}
+
+export function setPalmasFilterStatus(st) {
+  state.palmasFilterStatus = st;
+  renderPalmasPeopleList();
+}
+
+export function setPalmasFilterGroup(g) {
+  state.palmasFilterGroup = g || "TODOS";
+  renderPalmasPeopleList();
+}
+
+export function setPalmasSortBy(sortVal) {
+  state.palmasSortBy = sortVal || "unmarked";
+  renderPalmasPeopleList();
 }
 
 export function savePalmasMeta() {
@@ -100,22 +121,76 @@ export function renderPalmasPeopleList(val) {
   const palmasAll = state.members.filter(m => m.inPalmas);
   const palmasBoth = palmasAll.filter(m => !!m.location);
   const palmasOnly = palmasAll.length - palmasBoth.length;
+  const unmarkedAll = state.members.filter(m => !m.location && !m.inPalmas);
 
   const summaryEl = document.getElementById("palmas-modal-summary");
   if (summaryEl) {
-    summaryEl.innerHTML = `Total Palmas: <strong style="color:#34d399;">${palmasAll.length}</strong> • Solo Palmas: <strong style="color:#fff;">${palmasOnly}</strong>${palmasBoth.length > 0 ? ` • <span style="color:#fbbf24;">En ambos lugares: ${palmasBoth.length} (no suma doble)</span>` : ""}`;
+    summaryEl.innerHTML = `Total Palmas: <strong style="color:#34d399;">${palmasAll.length}</strong> • Solo Palmas: <strong style="color:#fff;">${palmasOnly}</strong>${palmasBoth.length > 0 ? ` • <span style="color:#fbbf24;">En ambos: ${palmasBoth.length} (no duplica)</span>` : ""}`;
   }
 
-  const term = cleanStr(val !== undefined ? val : document.getElementById("palmas-search-input")?.value);
-  const filtered = state.members.filter(a =>
-    !term ||
-    cleanStr(a.name).includes(term) ||
-    cleanStr(a.shortName).includes(term) ||
-    cleanStr(a.family).includes(term) ||
-    cleanStr(a.visitorNote).includes(term)
-  );
+  // Actualizar pestañas de estado en modal Palmas
+  const tabDefs = [
+    ["palmas-tab-unmarked", "UNMARKED", `Sin marcar (${unmarkedAll.length})`],
+    ["palmas-tab-palmas", "PALMAS", `En Palmas (${palmasAll.length})`],
+    ["palmas-tab-all", "ALL", `Todos (${state.members.length})`]
+  ];
+  tabDefs.forEach(([id, key, label]) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.innerText = label;
+    const active = state.palmasFilterStatus === key;
+    btn.style.backgroundColor = active ? "#059669" : "transparent";
+    btn.style.color = active ? "#ffffff" : "#94a3b8";
+  });
 
-  filtered.sort((a, b) => (b.inPalmas ? 1 : 0) - (a.inPalmas ? 1 : 0));
+  const term = cleanStr(val !== undefined ? val : document.getElementById("palmas-search-input")?.value);
+  const grpFilter = state.palmasFilterGroup || "TODOS";
+
+  const filtered = state.members.filter(a => {
+    const matchesSearch =
+      !term ||
+      cleanStr(a.name).includes(term) ||
+      cleanStr(a.shortName).includes(term) ||
+      cleanStr(a.family).includes(term) ||
+      cleanStr(a.visitorNote).includes(term);
+
+    const matchesGroup =
+      grpFilter === "TODOS" ||
+      (grpFilter === "Visitante" && isVisitor(a)) ||
+      (grpFilter === "Menor" && a.role === "Menor") ||
+      (!isVisitor(a) && a.group === grpFilter);
+
+    let matchesStatus = true;
+    if (!term) {
+      if (state.palmasFilterStatus === "UNMARKED") matchesStatus = !a.location && !a.inPalmas;
+      else if (state.palmasFilterStatus === "PALMAS") matchesStatus = !!a.inPalmas;
+    }
+
+    return matchesSearch && matchesGroup && matchesStatus;
+  });
+
+  // Clasificación / Ordenamiento
+  const sortMode = state.palmasSortBy || "unmarked";
+  filtered.sort((a, b) => {
+    if (sortMode === "unmarked") {
+      // 0 = Sin marcar (aparecen PRIMERO), 1 = En Palmas, 2 = Ya en Salón/Zoom
+      const rank = (m) => (!m.location && !m.inPalmas) ? 0 : (m.inPalmas ? 1 : 2);
+      const diff = rank(a) - rank(b);
+      if (diff !== 0) return diff;
+    } else if (sortMode === "group") {
+      const gDiff = (a.group || "zzz").localeCompare(b.group || "zzz", "es");
+      if (gDiff !== 0) return gDiff;
+    } else if (sortMode === "family") {
+      const fDiff = (a.family || "zzz").localeCompare(b.family || "zzz", "es");
+      if (fDiff !== 0) return fDiff;
+    }
+    return (a.shortName || a.name || "").localeCompare(b.shortName || b.name || "", "es");
+  });
+
+  if (filtered.length === 0) {
+    box.innerHTML = `<div style="padding: 18px; text-align: center; color: #64748b; font-size: 11.5px;">Sin personas en esta categoría.</div>`;
+    return;
+  }
 
   filtered.forEach(a => {
     const isP = !!a.inPalmas;
@@ -126,14 +201,15 @@ export function renderPalmasPeopleList(val) {
       : [];
 
     const row = document.createElement("div");
-    row.style.cssText = `width: 100%; padding: 8px 10px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; border: 1px solid ${isP ? "#059669" : "#1e293b"}; background-color: ${isP ? "rgba(6, 78, 59, 0.55)" : "#020617"}; color: #fff;`;
+    row.style.cssText = `width: 100%; padding: 8px 10px; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; border: 1px solid ${isP ? "#059669" : (alsoOther ? "#334155" : "#1e293b")}; background-color: ${isP ? "rgba(6, 78, 59, 0.55)" : (alsoOther ? "rgba(15, 23, 42, 0.65)" : "#020617")}; color: #fff;`;
+    if (alsoOther && !isP) row.style.opacity = "0.78";
 
     const sub = vis
       ? `Visitante${a.visitorNote ? " • " + a.visitorNote : ""}`
       : `${a.family} • ${a.group}`;
     const overlapTag = alsoOther
-      ? `<span style="font-size: 8.5px; padding: 1px 5px; border-radius: 4px; background-color: #78350f; color: #fde68a; font-weight: 800;">También en ${a.location === "zoom" ? "Zoom" : "Salón"}</span>`
-      : "";
+      ? `<span style="font-size: 8.5px; padding: 1px 5px; border-radius: 4px; background-color: #78350f; color: #fde68a; font-weight: 800;">En ${a.location === "zoom" ? "Zoom" : "Salón"}</span>`
+      : `<span style="font-size: 8.5px; padding: 1px 5px; border-radius: 4px; background-color: #1e293b; color: #94a3b8;">${isP ? "Solo Palmas" : "Sin marcar"}</span>`;
 
     row.innerHTML = `
       <div style="min-width: 0; flex: 1; cursor: pointer;">
@@ -145,7 +221,7 @@ export function renderPalmasPeopleList(val) {
       </div>
       <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
         ${!isP && otherFam.length > 0 ? `<button class="btn btn-teal btn-palmas-fam" style="padding: 5px 7px; font-size: 10px;">+ Flia (${otherFam.length + 1})</button>` : ""}
-        <button class="btn ${isP ? "btn-emerald" : "btn-dark"} btn-palmas-one" style="padding: 6px 9px; font-size: 10.5px;">${isP ? "✓ Palmas" : "+ Palmas"}</button>
+        <button class="btn ${isP ? "btn-emerald" : "btn-indigo"} btn-palmas-one" style="padding: 6px 9px; font-size: 10.5px;">${isP ? "✓ Palmas" : "+ Palmas"}</button>
       </div>
     `;
 

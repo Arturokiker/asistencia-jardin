@@ -1,7 +1,7 @@
 // Mapa del Salón, bandeja Por Ubicar, arrastre táctil nativo para tablet y zonas configurables
 import {
   state,
-  GROUP_COLOR_MAP,
+  getGroupColor,
   cleanStr,
   isTouchDevice,
   isVisitor,
@@ -305,7 +305,7 @@ export function renderUnseatedTray() {
   chipsBox.innerHTML = "";
 
   unseated.forEach(m => {
-    const c = GROUP_COLOR_MAP[m.group] || { bg: "#4f46e5", border: "#818cf8" };
+    const c = getGroupColor(m.group);
     const chip = document.createElement("div");
     chip.className = `unseated-chip ${state.placementMemberId === m.id ? "selected" : ""}`;
     chip.innerHTML = `
@@ -484,7 +484,7 @@ function createChair(seatId, label, type, isDisabled) {
   const occupant = state.members.find(a => a.seatId === seatId);
 
   if (occupant) {
-    const c = GROUP_COLOR_MAP[occupant.group] || { bg: "#4f46e5", border: "#818cf8", color: "#ffffff" };
+    const c = getGroupColor(occupant.group);
     el.className = `chair-seat chair-occupied ${state.placementMemberId === occupant.id ? "chair-selected-source" : ""}`;
     el.style.backgroundColor = c.bg;
     el.style.borderColor = c.border;

@@ -47,6 +47,9 @@ import {
   quickAddZoomPerson,
   togglePalmasPerson,
   openPalmasModal,
+  setPalmasFilterStatus,
+  setPalmasFilterGroup,
+  setPalmasSortBy,
   savePalmasMeta,
   clearPalmasSession,
   renderPalmasPeopleList,
@@ -64,6 +67,9 @@ import {
 } from "./directory.js";
 
 import {
+  renderDynamicGroupControls,
+  openManageGroupsModal,
+  addServiceGroup,
   populateHogarDropdown,
   onFormRoleChange,
   editMemberModal,
@@ -138,6 +144,7 @@ function updateCounters() {
 }
 
 function refreshUI(saveSession = true) {
+  renderDynamicGroupControls();
   renderHall();
   renderUnseatedTray();
   renderDirectory();
@@ -273,6 +280,9 @@ Object.assign(window, {
   quickAddZoomPerson,
   togglePalmasPerson,
   openPalmasModal,
+  setPalmasFilterStatus,
+  setPalmasFilterGroup,
+  setPalmasSortBy,
   savePalmasMeta,
   clearPalmasSession,
   renderPalmasPeopleList,
@@ -285,7 +295,9 @@ Object.assign(window, {
   setStatusFilter,
   openQuickZoomModal,
   renderQuickZoomList,
-  // DB & Miembros
+  // DB & Miembros & Grupos
+  openManageGroupsModal,
+  addServiceGroup,
   onFormRoleChange,
   editMemberModal,
   openEditMemberModal: editMemberModal,

@@ -1,12 +1,206 @@
-// Base de Datos, Edición Inteligente (Publicadores vs. Visitantes) y Reestructuración de Grupos
+// Base de Datos, Edición Inteligente (Publicadores vs. Visitantes) y Gestión Dinámica de Grupos
 import {
   state,
   Storage,
   cleanStr,
   isVisitor,
+  getGroupColor,
+  getGroupShortLabel,
   showToast,
   triggerRefreshUI
 } from "./state.js";
+
+export function renderDynamicGroupControls() {
+  const groups = state.serviceGroups;
+
+  // 1. Filtros en Pase de Lista
+  const wrapper = document.getElementById("group-filters-wrapper");
+  if (wrapper) {
+    if (state.currentFilterGroup !== "TODOS" && state.currentFilterGroup !== "Menor" && state.currentFilterGroup !== "Visitante" && !groups.includes(state.currentFilterGroup)) {
+      state.currentFilterGroup = "TODOS";
+    }
+    wrapper.innerHTML = "";
+    const addBtn = (val, label, color) => {
+      const b = document.createElement("button");
+      b.dataset.g = val;
+      b.className = state.currentFilterGroup === val ? "btn btn-indigo" : "btn btn-dark";
+      b.style.cssText = `padding: 5px 10px; font-size: 10.5px;${state.currentFilterGroup !== val && color ? ` color: ${color};` : ""}`;
+      b.innerText = label;
+      b.onclick = () => window.setFilterGroup(val);
+      wrapper.appendChild(b);
+    };
+    addBtn("TODOS", "Todos", null);
+    groups.forEach(g => addBtn(g, getGroupShortLabel(g), getGroupColor(g).text));
+    addBtn("Menor", "Menores", "#2dd4bf");
+    addBtn("Visitante", "Vis", "#cbd5e1");
+  }
+
+  // 2. Filtro de grupo en Base de Datos
+  const dbSel = document.getElementById("db-group-select-filter");
+  if (dbSel) {
+    const prev = dbSel.value || "ALL";
+    dbSel.innerHTML = `<option value="ALL">Todos los Grupos</option>` +
+      groups.map(g => `<option value="${g}">${g}</option>`).join("") +
+      `<option value="Visitante">Visitantes</option><option value="Menor">Menores</option>`;
+    dbSel.value = [...dbSel.options].some(o => o.value === prev) ? prev : "ALL";
+  }
+
+  // 3. Selector de grupo en formulario de integrante
+  const formSel = document.getElementById("form-member-group");
+  if (formSel) {
+    const prev = formSel.value || groups[0] || "Grupo 1";
+    formSel.innerHTML = groups.map(g => `<option value="${g}">${g}</option>`).join("");
+    formSel.value = groups.includes(prev) ? prev : (groups[0] || "");
+  }
+
+  // 4. Filtro de grupo en modal Palmas de Vino
+  const palmasSel = document.getElementById("palmas-group-filter");
+  if (palmasSel) {
+    const prev = state.palmasFilterGroup || "TODOS";
+    palmasSel.innerHTML = `<option value="TODOS">Todos los grupos</option>` +
+      groups.map(g => `<option value="${g}">${g}</option>`).join("") +
+      `<option value="Menor">Menores</option><option value="Visitante">Visitantes</option>`;
+    palmasSel.value = [...palmasSel.options].some(o => o.value === prev) ? prev : "TODOS";
+  }
+}
+
+export function openManageGroupsModal() {
+  const inp = document.getElementById("new-group-name-input");
+  if (inp) inp.value = "";
+  renderManageGroupsList();
+  document.getElementById("modal-manage-groups")?.classList.remove("hidden");
+}
+
+export function renderManageGroupsList() {
+  const box = document.getElementById("manage-groups-list");
+  if (!box) return;
+  box.innerHTML = "";
+
+  state.serviceGroups.forEach(g => {
+    const membersInGroup = state.members.filter(m => !isVisitor(m) && m.group === g);
+    const c = getGroupColor(g);
+    const otherGroups = state.serviceGroups.filter(x => x !== g);
+
+    const row = document.createElement("div");
+    row.style.cssText = "padding: 9px 10px; border-radius: 10px; background-color: #020617; border: 1px solid #1e293b; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;";
+
+    row.innerHTML = `
+      <div style="display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1;">
+        <span style="width: 10px; height: 10px; border-radius: 50%; background-color: ${c.bg}; border: 1.5px solid ${c.border}; flex-shrink: 0;"></span>
+        <div>
+          <div style="font-size: 12.5px; font-weight: 800; color: #fff;">${g}</div>
+          <div style="font-size: 10px; color: #94a3b8;">${membersInGroup.length} integrante(s) asignado(s)</div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+        <button class="btn btn-dark btn-rename-grp" style="padding: 5px 8px; font-size: 10.5px;">✏️ Renombrar</button>
+        ${otherGroups.length > 0 ? `<button class="btn btn-rose btn-del-grp" style="padding: 5px 8px; font-size: 10.5px;">🗑️ Quitar</button>` : ""}
+      </div>
+    `;
+
+    row.querySelector(".btn-rename-grp").onclick = () => renameServiceGroup(g);
+    const delBtn = row.querySelector(".btn-del-grp");
+    if (delBtn) delBtn.onclick = () => removeServiceGroup(g);
+
+    box.appendChild(row);
+  });
+}
+
+export function addServiceGroup() {
+  const inp = document.getElementById("new-group-name-input");
+  const raw = (inp?.value || "").trim();
+  if (!raw) {
+    // Sugerir siguiente número si se deja vacío
+    const nextNum = state.serviceGroups.length + 1;
+    const suggested = `Grupo ${nextNum}`;
+    if (!state.serviceGroups.includes(suggested)) {
+      state.serviceGroups.push(suggested);
+      Storage.saveMasterDirectory();
+      renderDynamicGroupControls();
+      renderManageGroupsList();
+      triggerRefreshUI();
+      showToast(`✓ "${suggested}" creado.`);
+      return;
+    }
+    return alert("Escribe un nombre para el nuevo grupo (ej: Grupo 6).");
+  }
+  if (state.serviceGroups.some(g => cleanStr(g) === cleanStr(raw))) {
+    return alert(`Ya existe un grupo llamado "${raw}".`);
+  }
+  state.serviceGroups.push(raw);
+  if (inp) inp.value = "";
+  Storage.saveMasterDirectory();
+  renderDynamicGroupControls();
+  renderManageGroupsList();
+  triggerRefreshUI();
+  showToast(`✓ Grupo "${raw}" agregado.`);
+}
+
+export function renameServiceGroup(oldName) {
+  const next = prompt(`Nuevo nombre para "${oldName}":`, oldName);
+  if (!next) return;
+  const cleanNext = next.trim();
+  if (!cleanNext || cleanNext === oldName) return;
+  if (state.serviceGroups.some(g => g !== oldName && cleanStr(g) === cleanStr(cleanNext))) {
+    return alert(`Ya existe otro grupo llamado "${cleanNext}".`);
+  }
+
+  const idx = state.serviceGroups.indexOf(oldName);
+  if (idx >= 0) state.serviceGroups[idx] = cleanNext;
+
+  state.members.forEach(m => {
+    if (!isVisitor(m) && m.group === oldName) m.group = cleanNext;
+  });
+  state.hogares.forEach(h => {
+    if (h.group === oldName) h.group = cleanNext;
+  });
+
+  Storage.saveMasterDirectory();
+  renderDynamicGroupControls();
+  renderManageGroupsList();
+  triggerRefreshUI();
+  showToast(`✏️ "${oldName}" renombrado a "${cleanNext}".`);
+}
+
+export function removeServiceGroup(groupName) {
+  const remaining = state.serviceGroups.filter(g => g !== groupName);
+  if (remaining.length === 0) {
+    return alert("Debe existir al menos 1 grupo de servicio.");
+  }
+
+  const affected = state.members.filter(m => !isVisitor(m) && m.group === groupName);
+  let targetGroup = remaining[0];
+
+  if (affected.length > 0) {
+    const choice = prompt(
+      `El grupo "${groupName}" tiene ${affected.length} integrante(s).\n\n` +
+      `¿A qué grupo deseas moverlos antes de quitar "${groupName}"?\n` +
+      `Opciones disponibles: ${remaining.join(", ")}`,
+      remaining[0]
+    );
+    if (!choice) return;
+    const match = remaining.find(g => cleanStr(g) === cleanStr(choice));
+    if (!match) {
+      return alert(`Grupo destino no válido. Escribe exactamente uno de: ${remaining.join(", ")}`);
+    }
+    targetGroup = match;
+    affected.forEach(m => { m.group = targetGroup; });
+    state.hogares.forEach(h => { if (h.group === groupName) h.group = targetGroup; });
+  } else {
+    if (!confirm(`¿Quitar el grupo "${groupName}"?`)) return;
+  }
+
+  state.serviceGroups = remaining;
+  Storage.saveMasterDirectory();
+  renderDynamicGroupControls();
+  renderManageGroupsList();
+  triggerRefreshUI();
+  showToast(
+    affected.length > 0
+      ? `🗑️ "${groupName}" quitado (${affected.length} movidos a ${targetGroup}).`
+      : `🗑️ Grupo "${groupName}" quitado.`
+  );
+}
 
 export function populateHogarDropdown() {
   const sel = document.getElementById("form-member-hogar");
@@ -316,21 +510,21 @@ export function renderDBTable(val) {
     return;
   }
 
-  const groupList = ["Grupo 1", "Grupo 2", "Grupo 3", "Grupo 4", "Grupo 5"];
+  const groupList = state.serviceGroups;
 
   filtered.forEach(a => {
     const vis = isVisitor(a);
 
-    // Visitantes NUNCA muestran botones G1-G5 en Reestructuración
+    // Visitantes NUNCA muestran botones de grupo en Reestructuración
     const groupCellHtml = vis
       ? `<span style="font-size: 9.5px; color: #94a3b8; font-style: italic;">Sin grupo (Visitante)</span>`
       : state.isRestructureMode
         ? `<div style="display: flex; gap: 4px; flex-wrap: wrap; justify-content: center;">
-            ${groupList.map((g, i) => `
-              <button onclick="quickChangeGroup('${a.id}', '${g}')" class="group-pill-btn ${a.group === g ? "active" : ""}">G${i + 1}</button>
+            ${groupList.map(g => `
+              <button onclick="quickChangeGroup('${a.id}', '${g.replace(/'/g, "\\'")}')" class="group-pill-btn ${a.group === g ? "active" : ""}">${getGroupShortLabel(g)}</button>
             `).join("")}
           </div>`
-        : `<span style="font-weight: 700; color: #38bdf8;">${a.group}</span>`;
+        : `<span style="font-weight: 700; color: ${getGroupColor(a.group).text};">${a.group}</span>`;
 
     if (tbody) {
       const tr = document.createElement("tr");
