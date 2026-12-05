@@ -379,44 +379,135 @@ export function deleteMemberFromForm() {
   }
 }
 
+let selectedRestructureMemberId = null;
+
 export function toggleRestructureMode() {
   state.isRestructureMode = !state.isRestructureMode;
+  selectedRestructureMemberId = null;
   document.body.classList.toggle("restructure-board-active", state.isRestructureMode);
   const btn = document.getElementById("btn-toggle-restructure");
   const banner = document.getElementById("restructure-mode-banner");
   const board = document.getElementById("db-restructure-board");
+  const moveBar = document.getElementById("restructure-move-bar");
   if (btn) {
     btn.className = state.isRestructureMode ? "btn btn-amber-active" : "btn btn-amber";
     btn.innerText = state.isRestructureMode ? "✓ Terminar Reestructuración" : "⚡ Reestructurar Grupos";
   }
   if (banner) banner.classList.toggle("hidden", !state.isRestructureMode);
   if (board) board.classList.toggle("hidden", !state.isRestructureMode);
+  if (moveBar) moveBar.classList.add("hidden");
   renderDBTable();
 }
 
-function getRolePriority(role) {
-  const r = (role || "").toUpperCase();
-  if (r.includes("ANC")) return 1;
-  if (r.includes("SM")) return 2;
-  if (r.includes("PR")) return 3;
-  if (r === "PUB") return 4;
-  if (r === "PNB") return 5;
-  if (r === "MENOR") return 6;
-  return 7;
+function splitNameForBoard(m) {
+  const first = (m.shortName || m.name || "").trim().split(/\s+/)[0] || "";
+  const apellido = (m.family && m.family !== "General")
+    ? m.family
+    : ((m.name || "").trim().split(/\s+/).slice(1).join(" ") || "");
+  return { apellido, first };
+}
+
+function isHeadOfHouse(m) {
+  const fr = (m.familyRole || "").toLowerCase();
+  return fr === "padre" || fr === "esposo" || fr === "soltero/a" || fr === "otro";
+}
+
+function getMemberIconHtml(m) {
+  const r = (m.role || "").toUpperCase();
+  if (r.includes("ANC")) return `<span style="color:#1e3a8a; font-size:13px;" title="Anciano">👤</span>`;
+  if (r.includes("SM")) return `<span style="color:#2563eb; font-size:13px;" title="Siervo Ministerial">👤</span>`;
+  if (r === "PNB" || r === "MENOR") return `<span style="color:#60a5fa; font-size:12px; opacity:0.8;" title="${m.role}">⛿</span>`;
+  const fr = (m.familyRole || "").toLowerCase();
+  const isFem = fr === "madre" || fr === "esposa" || fr === "hija";
+  return `<span style="color:${isFem ? "#ec4899" : "#3b82f6"}; font-size:13px;" title="${m.role}">👤</span>`;
+}
+
+function getShortRoleTag(m) {
+  const r = (m.role || "").toUpperCase();
+  if (r.includes("PR")) return "PR";
+  if (r.includes("SM")) return "SM";
+  if (r.includes("ANC")) return "ANC";
+  if (r === "PNB") return "PNB";
+  if (r === "MENOR") return "Men";
+  return "";
+}
+
+function renderRestructureMoveBar() {
+  const bar = document.getElementById("restructure-move-bar");
+  if (!bar) return;
+
+  if (!selectedRestructureMemberId || !state.isRestructureMode) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    return;
+  }
+
+  const m = state.members.find(x => x.id === selectedRestructureMemberId);
+  if (!m) {
+    selectedRestructureMemberId = null;
+    bar.classList.add("hidden");
+    return;
+  }
+
+  const applyFam = document.getElementById("restructure-apply-family")?.checked;
+  const famCount = (applyFam && m.hogarId)
+    ? state.members.filter(p => p.hogarId === m.hogarId && !isVisitor(p)).length
+    : 1;
+
+  bar.classList.remove("hidden");
+  bar.innerHTML = `
+    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+      <strong>🖐️ Moviendo a ${m.shortName || m.name}${famCount > 1 ? ` (+ familia: ${famCount})` : ""}:</strong>
+      <span style="font-size: 10.5px; color: #bfdbfe;">Toca una columna o elige destino:</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap;">
+      <button class="btn btn-dark btn-move-dest" data-dest="No asignado" style="padding: 4px 8px; font-size: 10px;">No asignado</button>
+      ${state.serviceGroups.map(g => {
+        const isCurr = m.group === g;
+        return `<button class="btn ${isCurr ? "btn-indigo" : "btn-emerald"} btn-move-dest" data-dest="${g.replace(/"/g, "&quot;")}" style="padding: 4px 8px; font-size: 10px; ${isCurr ? "opacity:0.6;" : ""}">${getGroupShortLabel(g)}</button>`;
+      }).join("")}
+      <button class="btn btn-amber btn-move-edit" style="padding: 4px 8px; font-size: 10px;">✏️ Editar</button>
+      <button class="btn btn-rose btn-move-cancel" style="padding: 4px 8px; font-size: 10px;">✕</button>
+    </div>
+  `;
+
+  bar.querySelectorAll(".btn-move-dest").forEach(btn => {
+    btn.onclick = () => {
+      const dest = btn.dataset.dest;
+      selectedRestructureMemberId = null;
+      quickChangeGroup(m.id, dest);
+    };
+  });
+  bar.querySelector(".btn-move-edit").onclick = () => {
+    const idToEdit = m.id;
+    selectedRestructureMemberId = null;
+    editMemberModal(idToEdit);
+  };
+  bar.querySelector(".btn-move-cancel").onclick = () => {
+    selectedRestructureMemberId = null;
+    renderRestructureBoard(cleanStr(document.getElementById("db-search-input")?.value));
+  };
 }
 
 export function renderRestructureBoard(term = "") {
   const board = document.getElementById("db-restructure-board");
   if (!board) return;
   board.innerHTML = "";
+  renderRestructureMoveBar();
 
   const groups = state.serviceGroups;
+  const allColumns = [
+    { key: "No asignado", label: "No asignado", isUnassigned: true },
+    ...groups.map(g => ({ key: g, label: g, isUnassigned: false }))
+  ];
 
-  groups.forEach(groupName => {
-    const c = getGroupColor(groupName);
-    const groupMembers = state.members.filter(m => {
+  allColumns.forEach(colDef => {
+    const colMembers = state.members.filter(m => {
       if (isVisitor(m)) return false;
-      if (m.group !== groupName) return false;
+      const inThisCol = colDef.isUnassigned
+        ? (!m.group || m.group === "No asignado" || !groups.includes(m.group))
+        : (m.group === colDef.key);
+      if (!inThisCol) return false;
       if (!term) return true;
       return (
         cleanStr(m.name).includes(term) ||
@@ -425,23 +516,22 @@ export function renderRestructureBoard(term = "") {
       );
     });
 
-    // Ordenar: Ancianos -> Siervos -> Precursores -> Publicadores (agrupados por familia) -> Menores
-    groupMembers.sort((a, b) => {
-      const rp = getRolePriority(a.role) - getRolePriority(b.role);
-      if (rp !== 0) return rp;
-      const fp = (a.family || "").localeCompare(b.family || "", "es");
-      if (fp !== 0) return fp;
-      return (a.shortName || a.name).localeCompare(b.shortName || b.name, "es");
+    // Orden alfabético por Apellido y luego Primer Nombre (igual que el pantallazo)
+    colMembers.sort((a, b) => {
+      const sa = splitNameForBoard(a);
+      const sb = splitNameForBoard(b);
+      const apDiff = sa.apellido.localeCompare(sb.apellido, "es", { sensitivity: "base" });
+      if (apDiff !== 0) return apDiff;
+      return sa.first.localeCompare(sb.first, "es", { sensitivity: "base" });
     });
 
-    const pubsCount = groupMembers.filter(m => m.role !== "Menor").length;
-    const minorsCount = groupMembers.filter(m => m.role === "Menor").length;
-
     const col = document.createElement("div");
-    col.className = "restructure-col";
-    col.style.borderColor = c.border;
+    col.className = `restructure-col ${colDef.isUnassigned ? "col-unassigned" : ""} ${selectedRestructureMemberId ? "drop-ready" : ""}`;
+    if (!colDef.isUnassigned) {
+      col.style.borderColor = getGroupColor(colDef.key).border;
+    }
 
-    // Soporte drag & drop entre columnas (PC)
+    // Drag & Drop entre columnas (PC)
     col.addEventListener("dragover", (e) => {
       e.preventDefault();
       col.classList.add("drag-over");
@@ -451,69 +541,102 @@ export function renderRestructureBoard(term = "") {
       e.preventDefault();
       col.classList.remove("drag-over");
       const draggedId = e.dataTransfer?.getData("text/plain");
-      if (draggedId) quickChangeGroup(draggedId, groupName);
+      if (draggedId) {
+        selectedRestructureMemberId = null;
+        quickChangeGroup(draggedId, colDef.key);
+      }
     });
 
+    // Header de la columna (tocar header mueve al integrante seleccionado)
     const header = document.createElement("div");
     header.className = "restructure-col-header";
-    header.style.backgroundColor = c.bg;
-    header.style.color = "#ffffff";
     header.innerHTML = `
-      <div>
-        <div style="font-size: 13px; font-weight: 900; letter-spacing: 0.02em;">${groupName}</div>
-        <div style="font-size: 10px; opacity: 0.92; font-weight: 700;">${pubsCount} pub.${minorsCount > 0 ? ` • ${minorsCount} men.` : ""}</div>
+      <div style="min-width: 0; flex: 1; display: flex; align-items: center; gap: 5px;">
+        <span style="font-size: 12px; font-weight: 800; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${colDef.label}</span>
+        <span style="font-size: 10px; font-weight: 800; color: #475569; background-color: #cbd5e1; padding: 1px 6px; border-radius: 999px;">${colMembers.length}</span>
       </div>
-      <div style="display: flex; gap: 4px; flex-shrink: 0;">
-        <button class="btn btn-dark btn-col-rename" style="padding: 3px 6px; font-size: 10px; background-color: rgba(2,6,23,0.45); border-color: rgba(255,255,255,0.25); color: #fff;" title="Renombrar grupo">✏️</button>
-        ${groups.length > 1 ? `<button class="btn btn-rose btn-col-del" style="padding: 3px 6px; font-size: 10px;" title="Quitar grupo">🗑️</button>` : ""}
-      </div>
+      ${!colDef.isUnassigned ? `
+        <div style="display: flex; gap: 3px; flex-shrink: 0;">
+          <button class="btn-col-rename" style="background: #fff; border: 1px solid #94a3b8; border-radius: 5px; padding: 2px 5px; font-size: 10px; cursor: pointer;" title="Renombrar grupo">✏️</button>
+          ${groups.length > 1 ? `<button class="btn-col-del" style="background: #fee2e2; border: 1px solid #f87171; border-radius: 5px; padding: 2px 5px; font-size: 10px; cursor: pointer;" title="Quitar grupo">🗑️</button>` : ""}
+        </div>
+      ` : ""}
     `;
-    header.querySelector(".btn-col-rename").onclick = () => renameServiceGroup(groupName);
-    const delBtn = header.querySelector(".btn-col-del");
-    if (delBtn) delBtn.onclick = () => removeServiceGroup(groupName);
+    header.onclick = (e) => {
+      if (e.target.closest("button")) return;
+      if (selectedRestructureMemberId) {
+        const idToMove = selectedRestructureMemberId;
+        selectedRestructureMemberId = null;
+        quickChangeGroup(idToMove, colDef.key);
+      }
+    };
+    if (!colDef.isUnassigned) {
+      header.querySelector(".btn-col-rename").onclick = (e) => { e.stopPropagation(); renameServiceGroup(colDef.key); };
+      const delBtn = header.querySelector(".btn-col-del");
+      if (delBtn) delBtn.onclick = (e) => { e.stopPropagation(); removeServiceGroup(colDef.key); };
+    }
     col.appendChild(header);
 
+    // Sub-encabezado tabular: Apellido | Primer nom | 🏠 | 👤 | Rol
+    const subhead = document.createElement("div");
+    subhead.className = "restructure-col-subhead";
+    subhead.innerHTML = `
+      <span>Apellido</span>
+      <span>Primer nom</span>
+      <span style="text-align:center;">🏠</span>
+      <span style="text-align:center;">👤</span>
+      <span style="text-align:center;">Rol</span>
+    `;
+    col.appendChild(subhead);
+
+    // Filas compactas de integrantes
     const body = document.createElement("div");
     body.className = "restructure-col-body no-scrollbar";
+    body.onclick = (e) => {
+      if (e.target === body && selectedRestructureMemberId) {
+        const idToMove = selectedRestructureMemberId;
+        selectedRestructureMemberId = null;
+        quickChangeGroup(idToMove, colDef.key);
+      }
+    };
 
-    if (groupMembers.length === 0) {
-      body.innerHTML = `<div style="padding: 18px 8px; text-align: center; color: #64748b; font-size: 11px; border: 1px dashed #334155; border-radius: 8px;">Sin integrantes</div>`;
-    } else {
-      const otherGroups = groups.filter(g => g !== groupName);
-      groupMembers.forEach(m => {
-        const row = document.createElement("div");
-        row.className = "restructure-member-row";
-        row.draggable = true;
-        row.addEventListener("dragstart", (e) => {
-          e.dataTransfer?.setData("text/plain", m.id);
-          row.style.opacity = "0.5";
-        });
-        row.addEventListener("dragend", () => { row.style.opacity = "1"; });
+    colMembers.forEach(m => {
+      const { apellido, first } = splitNameForBoard(m);
+      const isElder = (m.role || "").toUpperCase().includes("ANC");
+      const isSelected = selectedRestructureMemberId === m.id;
+      const roleTag = getShortRoleTag(m);
 
-        const roleBg = m.role.includes("ANC") ? "#7c2d12" : m.role.includes("SM") ? "#1e3a8a" : m.role.includes("PR") ? "#064e3b" : m.role === "Menor" ? "#134e4a" : "#1e293b";
-        const roleColor = m.role.includes("ANC") ? "#fdba74" : m.role.includes("SM") ? "#93c5fd" : m.role.includes("PR") ? "#6ee7b7" : m.role === "Menor" ? "#5eead4" : "#cbd5e1";
-
-        row.innerHTML = `
-          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-            <div style="min-width: 0; flex: 1; cursor: pointer;" onclick="editMemberModal('${m.id}')">
-              <div style="display: flex; align-items: center; gap: 5px;">
-                <strong style="font-size: 12px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${m.shortName || m.name}</strong>
-                <span style="font-size: 8.5px; padding: 1px 5px; border-radius: 4px; font-weight: 800; background-color: ${roleBg}; color: ${roleColor}; flex-shrink: 0;">${m.role}</span>
-              </div>
-              <div style="font-size: 9.5px; color: #94a3b8;">🏠 ${m.family}</div>
-            </div>
-          </div>
-          <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid #0f172a;">
-            <span style="font-size: 9px; color: #64748b; font-weight: 700;">Mover →</span>
-            ${otherGroups.map(tg => {
-              const tc = getGroupColor(tg);
-              return `<button onclick="quickChangeGroup('${m.id}', '${tg.replace(/'/g, "\\'")}')" class="group-pill-btn" style="padding: 3px 7px; font-size: 10px; border-color: ${tc.border}; color: ${tc.text};">${getGroupShortLabel(tg)}</button>`;
-            }).join("")}
-          </div>
-        `;
-        body.appendChild(row);
+      const row = document.createElement("div");
+      row.className = `restructure-row ${isElder ? "row-elder" : ""} ${isSelected ? "row-selected" : ""}`;
+      row.draggable = true;
+      row.addEventListener("dragstart", (e) => {
+        e.dataTransfer?.setData("text/plain", m.id);
+        row.style.opacity = "0.45";
       });
-    }
+      row.addEventListener("dragend", () => { row.style.opacity = "1"; });
+
+      row.onclick = (e) => {
+        e.stopPropagation();
+        if (selectedRestructureMemberId && selectedRestructureMemberId !== m.id && m.group !== state.members.find(x => x.id === selectedRestructureMemberId)?.group) {
+          // Si ya había alguien seleccionado de OTRO grupo y tocas esta columna, moverlo aquí
+          const idToMove = selectedRestructureMemberId;
+          selectedRestructureMemberId = null;
+          quickChangeGroup(idToMove, colDef.key);
+          return;
+        }
+        selectedRestructureMemberId = isSelected ? null : m.id;
+        renderRestructureBoard(term);
+      };
+
+      row.innerHTML = `
+        <span class="restructure-cell-trunc" title="${m.name}">${apellido}</span>
+        <span class="restructure-cell-trunc" title="${m.shortName || m.name}">${first}</span>
+        <span style="text-align:center; font-size:11px; color:#64748b;">${isHeadOfHouse(m) ? "🏠" : ""}</span>
+        <span style="text-align:center;">${getMemberIconHtml(m)}</span>
+        <span style="text-align:center; font-size:9.5px; font-weight:800; color:#334155;">${roleTag}</span>
+      `;
+      body.appendChild(row);
+    });
 
     col.appendChild(body);
     board.appendChild(col);
