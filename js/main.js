@@ -10,7 +10,7 @@ import {
   initFirestoreRealtime,
   listenCurrentMeeting,
   showToast
-} from "./state.js";
+} from "./state.js?v=20261204c";
 
 import {
   bindGlobalDragListeners,
@@ -38,7 +38,7 @@ import {
   seatWholeFamilyDirectional,
   vacateCurrentSeat,
   autoSeatNextAvailable
-} from "./hall.js";
+} from "./hall.js?v=20261204c";
 
 import {
   markPresentUnseated,
@@ -64,7 +64,7 @@ import {
   renderZoom,
   openQuickZoomModal,
   renderQuickZoomList
-} from "./directory.js";
+} from "./directory.js?v=20261204c";
 
 import {
   renderDynamicGroupControls,
@@ -82,7 +82,7 @@ import {
   setDBSortFromSelect,
   toggleDBSortDir,
   renderDBTable
-} from "./members-db.js";
+} from "./members-db.js?v=20261204c";
 
 import {
   openReportModal,
@@ -91,7 +91,7 @@ import {
   downloadCSV,
   downloadSessionJSON,
   copySessionJSON
-} from "./reports.js";
+} from "./reports.js?v=20261204c";
 
 function updateMobileMetaSummary() {
   const btn = document.getElementById("mobile-meta-summary");

@@ -8,7 +8,7 @@ import {
   formatSeatShort,
   showToast,
   triggerRefreshUI
-} from "./state.js";
+} from "./state.js?v=20261204c";
 
 let dragState = null;
 let suppressNextChairClick = false;

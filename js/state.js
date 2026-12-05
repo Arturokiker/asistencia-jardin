@@ -1,6 +1,6 @@
 // Estado centralizado, utilidades, persistencia local y sincronización Firestore en tiempo real
-import { CONGREGATION_ID, getOrInitDb, doc, setDoc, getDoc, onSnapshot } from "./firebase-config.js";
-import { defaultSeedHogares, defaultSeedMembers } from "./seed-data.js";
+import { CONGREGATION_ID, getOrInitDb, doc, setDoc, getDoc, onSnapshot } from "./firebase-config.js?v=20261204c";
+import { defaultSeedHogares, defaultSeedMembers } from "./seed-data.js?v=20261204c";
 
 export const myClientId = "client_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7);
 
