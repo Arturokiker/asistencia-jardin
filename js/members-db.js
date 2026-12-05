@@ -381,14 +381,143 @@ export function deleteMemberFromForm() {
 
 export function toggleRestructureMode() {
   state.isRestructureMode = !state.isRestructureMode;
+  document.body.classList.toggle("restructure-board-active", state.isRestructureMode);
   const btn = document.getElementById("btn-toggle-restructure");
   const banner = document.getElementById("restructure-mode-banner");
+  const board = document.getElementById("db-restructure-board");
   if (btn) {
     btn.className = state.isRestructureMode ? "btn btn-amber-active" : "btn btn-amber";
     btn.innerText = state.isRestructureMode ? "✓ Terminar Reestructuración" : "⚡ Reestructurar Grupos";
   }
   if (banner) banner.classList.toggle("hidden", !state.isRestructureMode);
+  if (board) board.classList.toggle("hidden", !state.isRestructureMode);
   renderDBTable();
+}
+
+function getRolePriority(role) {
+  const r = (role || "").toUpperCase();
+  if (r.includes("ANC")) return 1;
+  if (r.includes("SM")) return 2;
+  if (r.includes("PR")) return 3;
+  if (r === "PUB") return 4;
+  if (r === "PNB") return 5;
+  if (r === "MENOR") return 6;
+  return 7;
+}
+
+export function renderRestructureBoard(term = "") {
+  const board = document.getElementById("db-restructure-board");
+  if (!board) return;
+  board.innerHTML = "";
+
+  const groups = state.serviceGroups;
+
+  groups.forEach(groupName => {
+    const c = getGroupColor(groupName);
+    const groupMembers = state.members.filter(m => {
+      if (isVisitor(m)) return false;
+      if (m.group !== groupName) return false;
+      if (!term) return true;
+      return (
+        cleanStr(m.name).includes(term) ||
+        cleanStr(m.shortName).includes(term) ||
+        cleanStr(m.family).includes(term)
+      );
+    });
+
+    // Ordenar: Ancianos -> Siervos -> Precursores -> Publicadores (agrupados por familia) -> Menores
+    groupMembers.sort((a, b) => {
+      const rp = getRolePriority(a.role) - getRolePriority(b.role);
+      if (rp !== 0) return rp;
+      const fp = (a.family || "").localeCompare(b.family || "", "es");
+      if (fp !== 0) return fp;
+      return (a.shortName || a.name).localeCompare(b.shortName || b.name, "es");
+    });
+
+    const pubsCount = groupMembers.filter(m => m.role !== "Menor").length;
+    const minorsCount = groupMembers.filter(m => m.role === "Menor").length;
+
+    const col = document.createElement("div");
+    col.className = "restructure-col";
+    col.style.borderColor = c.border;
+
+    // Soporte drag & drop entre columnas (PC)
+    col.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      col.classList.add("drag-over");
+    });
+    col.addEventListener("dragleave", () => col.classList.remove("drag-over"));
+    col.addEventListener("drop", (e) => {
+      e.preventDefault();
+      col.classList.remove("drag-over");
+      const draggedId = e.dataTransfer?.getData("text/plain");
+      if (draggedId) quickChangeGroup(draggedId, groupName);
+    });
+
+    const header = document.createElement("div");
+    header.className = "restructure-col-header";
+    header.style.backgroundColor = c.bg;
+    header.style.color = "#ffffff";
+    header.innerHTML = `
+      <div>
+        <div style="font-size: 13px; font-weight: 900; letter-spacing: 0.02em;">${groupName}</div>
+        <div style="font-size: 10px; opacity: 0.92; font-weight: 700;">${pubsCount} pub.${minorsCount > 0 ? ` • ${minorsCount} men.` : ""}</div>
+      </div>
+      <div style="display: flex; gap: 4px; flex-shrink: 0;">
+        <button class="btn btn-dark btn-col-rename" style="padding: 3px 6px; font-size: 10px; background-color: rgba(2,6,23,0.45); border-color: rgba(255,255,255,0.25); color: #fff;" title="Renombrar grupo">✏️</button>
+        ${groups.length > 1 ? `<button class="btn btn-rose btn-col-del" style="padding: 3px 6px; font-size: 10px;" title="Quitar grupo">🗑️</button>` : ""}
+      </div>
+    `;
+    header.querySelector(".btn-col-rename").onclick = () => renameServiceGroup(groupName);
+    const delBtn = header.querySelector(".btn-col-del");
+    if (delBtn) delBtn.onclick = () => removeServiceGroup(groupName);
+    col.appendChild(header);
+
+    const body = document.createElement("div");
+    body.className = "restructure-col-body no-scrollbar";
+
+    if (groupMembers.length === 0) {
+      body.innerHTML = `<div style="padding: 18px 8px; text-align: center; color: #64748b; font-size: 11px; border: 1px dashed #334155; border-radius: 8px;">Sin integrantes</div>`;
+    } else {
+      const otherGroups = groups.filter(g => g !== groupName);
+      groupMembers.forEach(m => {
+        const row = document.createElement("div");
+        row.className = "restructure-member-row";
+        row.draggable = true;
+        row.addEventListener("dragstart", (e) => {
+          e.dataTransfer?.setData("text/plain", m.id);
+          row.style.opacity = "0.5";
+        });
+        row.addEventListener("dragend", () => { row.style.opacity = "1"; });
+
+        const roleBg = m.role.includes("ANC") ? "#7c2d12" : m.role.includes("SM") ? "#1e3a8a" : m.role.includes("PR") ? "#064e3b" : m.role === "Menor" ? "#134e4a" : "#1e293b";
+        const roleColor = m.role.includes("ANC") ? "#fdba74" : m.role.includes("SM") ? "#93c5fd" : m.role.includes("PR") ? "#6ee7b7" : m.role === "Menor" ? "#5eead4" : "#cbd5e1";
+
+        row.innerHTML = `
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+            <div style="min-width: 0; flex: 1; cursor: pointer;" onclick="editMemberModal('${m.id}')">
+              <div style="display: flex; align-items: center; gap: 5px;">
+                <strong style="font-size: 12px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${m.shortName || m.name}</strong>
+                <span style="font-size: 8.5px; padding: 1px 5px; border-radius: 4px; font-weight: 800; background-color: ${roleBg}; color: ${roleColor}; flex-shrink: 0;">${m.role}</span>
+              </div>
+              <div style="font-size: 9.5px; color: #94a3b8;">🏠 ${m.family}</div>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 4px; flex-wrap: wrap; padding-top: 4px; border-top: 1px solid #0f172a;">
+            <span style="font-size: 9px; color: #64748b; font-weight: 700;">Mover →</span>
+            ${otherGroups.map(tg => {
+              const tc = getGroupColor(tg);
+              return `<button onclick="quickChangeGroup('${m.id}', '${tg.replace(/'/g, "\\'")}')" class="group-pill-btn" style="padding: 3px 7px; font-size: 10px; border-color: ${tc.border}; color: ${tc.text};">${getGroupShortLabel(tg)}</button>`;
+            }).join("")}
+          </div>
+        `;
+        body.appendChild(row);
+      });
+    }
+
+    col.appendChild(body);
+    board.appendChild(col);
+  });
 }
 
 export function quickChangeGroup(memberId, newGroup) {
@@ -473,6 +602,10 @@ export function renderDBTable(val) {
 
   const term = cleanStr(val !== undefined ? val : document.getElementById("db-search-input")?.value);
   const filterGroup = document.getElementById("db-group-select-filter")?.value || "ALL";
+
+  if (state.isRestructureMode) {
+    renderRestructureBoard(term);
+  }
 
   const filtered = state.members.filter(a => {
     const matchesGroup =

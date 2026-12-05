@@ -378,12 +378,18 @@
 
     <!-- Banner explicativo cuando está activo el modo Reestructurar Grupos -->
     <div id="restructure-mode-banner" class="hidden" style="background-color: rgba(217, 119, 6, 0.16); border: 1.5px solid #f59e0b; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px;">
-      <span style="color: #fde68a; font-weight: 700;">⚡ Reestructuración ACTIVA: Toca G1–G5 en publicadores/menores (visitantes no tienen grupo).</span>
-      <label style="display: inline-flex; align-items: center; gap: 6px; color: #fff; font-weight: 700; cursor: pointer;">
-        <input type="checkbox" id="restructure-apply-family" checked style="width: 16px; height: 16px; accent-color: #f59e0b;">
-        Aplicar cambio a toda la familia
-      </label>
+      <span style="color: #fde68a; font-weight: 700;">⚡ Tablero de Grupos: Mueve integrantes/familias entre columnas tocando el grupo destino o arrastrándolos.</span>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        <label style="display: inline-flex; align-items: center; gap: 6px; color: #fff; font-weight: 700; cursor: pointer;">
+          <input type="checkbox" id="restructure-apply-family" checked style="width: 16px; height: 16px; accent-color: #f59e0b;">
+          Mover toda la familia junta
+        </label>
+        <button onclick="openManageGroupsModal()" class="btn btn-teal" style="padding: 4px 8px; font-size: 10px;">+ Agregar / Quitar Grupo</button>
+      </div>
     </div>
+
+    <!-- Tablero Visual por Grupos (Solo visible en modo Reestructurar Grupos) -->
+    <div id="db-restructure-board" class="restructure-board hidden"></div>
 
     <div style="margin-bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
       <input type="text" id="db-search-input" oninput="window.renderDBTable(this.value)" placeholder="Buscar por nombre, apellido o familia..." style="flex: 1; min-width: 170px; padding: 8px 12px; font-size: 12px; background-color: #020617; border: 1.5px solid #334155; border-radius: 10px; color: #fff; outline: none;">
