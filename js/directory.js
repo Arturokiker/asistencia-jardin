@@ -7,7 +7,7 @@ import {
   formatSeatShort,
   showToast,
   triggerRefreshUI
-} from "./state.js?v=20261204c";
+} from "./state.js?v=20261205b";
 
 export function markPresentUnseated(id, loc = "main") {
   const p = state.members.find(a => a.id === id);

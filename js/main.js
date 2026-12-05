@@ -10,7 +10,7 @@ import {
   initFirestoreRealtime,
   listenCurrentMeeting,
   showToast
-} from "./state.js?v=20261204c";
+} from "./state.js?v=20261205b";
 
 import {
   bindGlobalDragListeners,
@@ -38,7 +38,7 @@ import {
   seatWholeFamilyDirectional,
   vacateCurrentSeat,
   autoSeatNextAvailable
-} from "./hall.js?v=20261204c";
+} from "./hall.js?v=20261205b";
 
 import {
   markPresentUnseated,
@@ -64,12 +64,16 @@ import {
   renderZoom,
   openQuickZoomModal,
   renderQuickZoomList
-} from "./directory.js?v=20261204c";
+} from "./directory.js?v=20261205b";
 
 import {
   renderDynamicGroupControls,
   openManageGroupsModal,
   addServiceGroup,
+  openManageHogaresModal,
+  renderManageHogaresList,
+  addHogar,
+  quickCreateHogarFromMemberForm,
   populateHogarDropdown,
   onFormRoleChange,
   editMemberModal,
@@ -82,7 +86,7 @@ import {
   setDBSortFromSelect,
   toggleDBSortDir,
   renderDBTable
-} from "./members-db.js?v=20261204c";
+} from "./members-db.js?v=20261205b";
 
 import {
   openReportModal,
@@ -91,7 +95,7 @@ import {
   downloadCSV,
   downloadSessionJSON,
   copySessionJSON
-} from "./reports.js?v=20261204c";
+} from "./reports.js?v=20261205b";
 
 function updateMobileMetaSummary() {
   const btn = document.getElementById("mobile-meta-summary");
@@ -295,9 +299,13 @@ Object.assign(window, {
   setStatusFilter,
   openQuickZoomModal,
   renderQuickZoomList,
-  // DB & Miembros & Grupos
+  // DB & Miembros & Grupos & Familias
   openManageGroupsModal,
   addServiceGroup,
+  openManageHogaresModal,
+  renderManageHogaresList,
+  addHogar,
+  quickCreateHogarFromMemberForm,
   onFormRoleChange,
   editMemberModal,
   openEditMemberModal: editMemberModal,

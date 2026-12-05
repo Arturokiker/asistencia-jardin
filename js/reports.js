@@ -1,5 +1,5 @@
 // Generador de reportes para WhatsApp y exportación CSV / JSON
-import { state, isVisitor, getCurrentMeetingType, showToast } from "./state.js?v=20261204c";
+import { state, isVisitor, getCurrentMeetingType, showToast } from "./state.js?v=20261205b";
 
 export function openReportModal() {
   const d = document.getElementById("meeting-date-input").value;

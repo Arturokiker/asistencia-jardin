@@ -8,7 +8,7 @@ import {
   getGroupShortLabel,
   showToast,
   triggerRefreshUI
-} from "./state.js?v=20261204c";
+} from "./state.js?v=20261205b";
 
 export function renderDynamicGroupControls() {
   const groups = state.serviceGroups;
@@ -380,6 +380,288 @@ export function deleteMemberFromForm() {
 }
 
 let selectedRestructureMemberId = null;
+let expandedHogarId = null;
+
+function getFamilyRoleOrder(fr) {
+  const r = (fr || "").toLowerCase();
+  if (r === "padre" || r === "esposo") return 1;
+  if (r === "madre" || r === "esposa") return 2;
+  if (r === "hijo" || r === "hija") return 3;
+  if (r === "soltero/a") return 4;
+  return 5;
+}
+
+function setRestructureSort(field) {
+  if (state.dbSortField === field) {
+    state.dbSortDir = state.dbSortDir === "asc" ? "desc" : "asc";
+  } else {
+    state.dbSortField = field;
+    state.dbSortDir = "asc";
+  }
+  const sel = document.getElementById("db-sort-select");
+  if (sel && [...sel.options].some(o => o.value === field)) sel.value = field;
+  updateSortIndicators();
+  renderRestructureBoard(cleanStr(document.getElementById("db-search-input")?.value));
+}
+
+function getRestructureRoleRank(m) {
+  const r = (m.role || "").toUpperCase();
+  if (r.includes("ANC")) return 1;
+  if (r.includes("SM")) return 2;
+  if (r.includes("PR")) return 3;
+  if (r === "PUB") return 4;
+  if (r === "PNB") return 5;
+  if (r === "MENOR") return 6;
+  return 7;
+}
+
+// ==========================================
+// GESTIÓN COMPLETA DE HOGARES / FAMILIAS
+// ==========================================
+export function openManageHogaresModal() {
+  expandedHogarId = null;
+  const inp = document.getElementById("new-hogar-name-input");
+  const search = document.getElementById("manage-hogares-search");
+  if (inp) inp.value = "";
+  if (search) search.value = "";
+  renderManageHogaresList("");
+  document.getElementById("modal-manage-hogares")?.classList.remove("hidden");
+}
+
+export function renderManageHogaresList(val) {
+  const box = document.getElementById("manage-hogares-list");
+  if (!box) return;
+  box.innerHTML = "";
+
+  const term = cleanStr(val !== undefined ? val : document.getElementById("manage-hogares-search")?.value);
+  const hogaresList = state.hogares
+    .filter(h => h.group !== "Visitante")
+    .filter(h => {
+      if (!term) return true;
+      const inName = cleanStr(h.name).includes(term) || cleanStr(h.id).includes(term);
+      const inMembers = state.members.some(m => m.hogarId === h.id && (cleanStr(m.name).includes(term) || cleanStr(m.shortName).includes(term)));
+      return inName || inMembers;
+    })
+    .sort((a, b) => (a.name || "").localeCompare(b.name || "", "es", { sensitivity: "base" }));
+
+  if (hogaresList.length === 0) {
+    box.innerHTML = `<div style="padding: 18px; text-align: center; color: #64748b; font-size: 11.5px;">Sin familias que coincidan.</div>`;
+    return;
+  }
+
+  hogaresList.forEach(h => {
+    const famMembers = state.members.filter(m => !isVisitor(m) && m.hogarId === h.id);
+    const isOpen = expandedHogarId === h.id;
+
+    const card = document.createElement("div");
+    card.style.cssText = `padding: 9px 10px; border-radius: 10px; background-color: #020617; border: 1px solid ${isOpen ? "#6366f1" : "#1e293b"}; display: flex; flex-direction: column; gap: 7px;`;
+
+    const namesPreview = famMembers.length > 0
+      ? famMembers.map(m => m.shortName || m.name).join(", ")
+      : "(Sin integrantes asignados)";
+
+    card.innerHTML = `
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;">
+        <div style="min-width: 0; flex: 1;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <strong style="font-size: 12.5px; color: #fff;">🏠 ${h.name}</strong>
+            <span style="font-size: 9.5px; padding: 1px 6px; border-radius: 999px; background-color: #1e293b; color: #a5b4fc; font-weight: 700;">${famMembers.length}</span>
+          </div>
+          <div style="font-size: 10px; color: #94a3b8; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${namesPreview}</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
+          <button class="btn ${isOpen ? "btn-indigo" : "btn-teal"} btn-hogar-members" style="padding: 5px 8px; font-size: 10px;">👥 ${isOpen ? "Cerrar" : "Integrantes"}</button>
+          <button class="btn btn-dark btn-hogar-rename" style="padding: 5px 7px; font-size: 10px;" title="Renombrar familia">✏️</button>
+          <button class="btn btn-rose btn-hogar-del" style="padding: 5px 7px; font-size: 10px;" title="Eliminar familia">🗑️</button>
+        </div>
+      </div>
+    `;
+
+    card.querySelector(".btn-hogar-members").onclick = () => {
+      expandedHogarId = isOpen ? null : h.id;
+      renderManageHogaresList(term);
+    };
+    card.querySelector(".btn-hogar-rename").onclick = () => renameHogar(h.id);
+    card.querySelector(".btn-hogar-del").onclick = () => deleteHogar(h.id);
+
+    if (isOpen) {
+      const editor = document.createElement("div");
+      editor.style.cssText = "padding-top: 7px; border-top: 1px solid #1e293b; display: flex; flex-direction: column; gap: 6px;";
+
+      // Integrantes actuales con botón quitar / cambiar rol familiar
+      if (famMembers.length > 0) {
+        famMembers.forEach(m => {
+          const mRow = document.createElement("div");
+          mRow.style.cssText = "display: flex; align-items: center; justify-content: space-between; gap: 6px; background-color: #0f172a; padding: 5px 8px; border-radius: 8px; font-size: 11px;";
+          mRow.innerHTML = `
+            <span style="color: #fff; font-weight: 700;">${m.shortName || m.name} <span style="color:#94a3b8; font-weight:400;">(${m.familyRole || "Otro"} • ${m.group})</span></span>
+            <button class="btn btn-dark btn-detach" style="padding: 3px 7px; font-size: 9.5px; color: #fca5a5;">Sacar</button>
+          `;
+          mRow.querySelector(".btn-detach").onclick = () => detachMemberFromHogar(m.id);
+          editor.appendChild(mRow);
+        });
+      }
+
+      // Selector rápido para agregar otro hermano a esta familia
+      const candidates = state.members
+        .filter(m => !isVisitor(m) && m.hogarId !== h.id)
+        .sort((a, b) => (a.shortName || a.name).localeCompare(b.shortName || b.name, "es"));
+
+      const addRow = document.createElement("div");
+      addRow.style.cssText = "display: flex; gap: 5px; align-items: center;";
+      addRow.innerHTML = `
+        <select class="sel-add-member-hogar" style="flex: 1; padding: 6px 8px; font-size: 11px; background-color: #0f172a; border: 1px solid #334155; border-radius: 8px; color: #fff; outline: none;">
+          <option value="">+ Agregar integrante a esta familia...</option>
+          ${candidates.map(c => `<option value="${c.id}">${c.shortName || c.name} (actual: ${c.family})</option>`).join("")}
+        </select>
+        <button class="btn btn-emerald btn-do-add-member" style="padding: 6px 9px; font-size: 10.5px;">+ Unir</button>
+      `;
+      addRow.querySelector(".btn-do-add-member").onclick = () => {
+        const mid = addRow.querySelector(".sel-add-member-hogar").value;
+        if (!mid) return;
+        assignMemberToHogar(mid, h.id);
+        renderManageHogaresList(term);
+      };
+      editor.appendChild(addRow);
+      card.appendChild(editor);
+    }
+
+    box.appendChild(card);
+  });
+}
+
+export function addHogar() {
+  const inp = document.getElementById("new-hogar-name-input");
+  const name = (inp?.value || "").trim();
+  if (!name) return alert("Escribe el nombre del hogar o familia (ej: Pérez Martínez).");
+
+  if (state.hogares.some(h => cleanStr(h.name) === cleanStr(name))) {
+    return alert(`Ya existe una familia llamada "${name}".`);
+  }
+
+  const newId = "H" + String(Date.now()).slice(-4);
+  state.hogares.push({
+    id: newId,
+    name,
+    membersCount: 0,
+    group: state.serviceGroups[0] || "Grupo 1"
+  });
+
+  if (inp) inp.value = "";
+  Storage.saveMasterDirectory();
+  populateHogarDropdown();
+  expandedHogarId = newId;
+  renderManageHogaresList();
+  triggerRefreshUI();
+  showToast(`🏠 Familia "${name}" creada. Ahora puedes unirle integrantes.`);
+}
+
+export function quickCreateHogarFromMemberForm() {
+  const name = prompt("Nombre del nuevo Hogar / Familia (ej: Pérez Martínez):");
+  if (!name || !name.trim()) return;
+  const cleanName = name.trim();
+  let existing = state.hogares.find(h => cleanStr(h.name) === cleanStr(cleanName));
+  if (!existing) {
+    existing = {
+      id: "H" + String(Date.now()).slice(-4),
+      name: cleanName,
+      membersCount: 0,
+      group: document.getElementById("form-member-group")?.value || state.serviceGroups[0] || "Grupo 1"
+    };
+    state.hogares.push(existing);
+    Storage.saveMasterDirectory();
+    populateHogarDropdown();
+  }
+  const sel = document.getElementById("form-member-hogar");
+  if (sel) sel.value = existing.id;
+  showToast(`🏠 Hogar "${existing.name}" seleccionado.`);
+}
+
+export function renameHogar(hogarId) {
+  const h = state.hogares.find(x => x.id === hogarId);
+  if (!h) return;
+  const next = prompt(`Nuevo nombre para la familia "${h.name}":`, h.name);
+  if (!next) return;
+  const cleanNext = next.trim();
+  if (!cleanNext || cleanNext === h.name) return;
+
+  h.name = cleanNext;
+  state.members.forEach(m => {
+    if (m.hogarId === hogarId) m.family = cleanNext;
+  });
+
+  Storage.saveMasterDirectory();
+  populateHogarDropdown();
+  renderManageHogaresList();
+  triggerRefreshUI();
+  showToast(`✏️ Familia renombrada a "${cleanNext}".`);
+}
+
+export function assignMemberToHogar(memberId, hogarId) {
+  const m = state.members.find(x => x.id === memberId);
+  const h = state.hogares.find(x => x.id === hogarId);
+  if (!m || !h) return;
+  m.hogarId = h.id;
+  m.family = h.name;
+  Storage.saveMasterDirectory();
+  triggerRefreshUI();
+  showToast(`🏠 ${m.shortName || m.name} unido a Flia. ${h.name}`);
+}
+
+export function detachMemberFromHogar(memberId) {
+  const m = state.members.find(x => x.id === memberId);
+  if (!m) return;
+  const parts = (m.name || "").trim().split(/\s+/);
+  const soloName = parts.length > 1 ? parts[parts.length - 1] : (m.shortName || m.name);
+  const newId = "H" + String(Date.now()).slice(-4);
+  state.hogares.push({ id: newId, name: soloName, membersCount: 1, group: m.group || state.serviceGroups[0] || "Grupo 1" });
+  m.hogarId = newId;
+  m.family = soloName;
+  Storage.saveMasterDirectory();
+  populateHogarDropdown();
+  renderManageHogaresList();
+  triggerRefreshUI();
+  showToast(`${m.shortName || m.name} separado en hogar propio (${soloName}).`);
+}
+
+export function deleteHogar(hogarId) {
+  const h = state.hogares.find(x => x.id === hogarId);
+  if (!h) return;
+  const affected = state.members.filter(m => !isVisitor(m) && m.hogarId === hogarId);
+
+  if (affected.length > 0) {
+    const others = state.hogares.filter(x => x.id !== hogarId && x.group !== "Visitante");
+    const targetName = prompt(
+      `La familia "${h.name}" tiene ${affected.length} integrante(s).\n\n` +
+      `Escribe el nombre de otra familia existente para moverlos allí, o escribe "INDIVIDUAL" para dejarlos sin agrupar:`,
+      others[0]?.name || "INDIVIDUAL"
+    );
+    if (!targetName) return;
+    if (cleanStr(targetName) === "individual") {
+      affected.forEach((m, idx) => {
+        const nid = "H" + String(Date.now() + idx).slice(-4);
+        const sName = (m.shortName || m.name).split(/\s+/).slice(-1)[0] || m.name;
+        state.hogares.push({ id: nid, name: sName, membersCount: 1, group: m.group || "Grupo 1" });
+        m.hogarId = nid;
+        m.family = sName;
+      });
+    } else {
+      const target = others.find(x => cleanStr(x.name) === cleanStr(targetName));
+      if (!target) return alert(`No se encontró una familia llamada "${targetName}".`);
+      affected.forEach(m => { m.hogarId = target.id; m.family = target.name; });
+    }
+  } else {
+    if (!confirm(`¿Eliminar la familia "${h.name}"?`)) return;
+  }
+
+  state.hogares = state.hogares.filter(x => x.id !== hogarId);
+  if (expandedHogarId === hogarId) expandedHogarId = null;
+  Storage.saveMasterDirectory();
+  populateHogarDropdown();
+  renderManageHogaresList();
+  triggerRefreshUI();
+  showToast(`🗑️ Familia "${h.name}" eliminada.`);
+}
 
 export function toggleRestructureMode() {
   state.isRestructureMode = !state.isRestructureMode;
@@ -516,13 +798,47 @@ export function renderRestructureBoard(term = "") {
       );
     });
 
-    // Orden alfabético por Apellido y luego Primer Nombre (igual que el pantallazo)
+    // Orden dinámico sincronizado con el selector de DB y encabezados (Hogar/Familia, Apellido, Nombre, Rol)
+    const activeField = state.dbSortField || "family";
+    const dirMult = state.dbSortDir === "desc" ? -1 : 1;
     colMembers.sort((a, b) => {
       const sa = splitNameForBoard(a);
       const sb = splitNameForBoard(b);
-      const apDiff = sa.apellido.localeCompare(sb.apellido, "es", { sensitivity: "base" });
+      if (activeField === "family") {
+        const famDiff = (a.family || "").localeCompare(b.family || "", "es", { sensitivity: "base" }) * dirMult;
+        if (famDiff !== 0) return famDiff;
+        const hidDiff = (a.hogarId || "").localeCompare(b.hogarId || "");
+        if (hidDiff !== 0) return hidDiff;
+        const frDiff = getFamilyRoleOrder(a.familyRole) - getFamilyRoleOrder(b.familyRole);
+        if (frDiff !== 0) return frDiff;
+        return sa.first.localeCompare(sb.first, "es", { sensitivity: "base" });
+      }
+      if (activeField === "first" || activeField === "shortName" || activeField === "name") {
+        const d = sa.first.localeCompare(sb.first, "es", { sensitivity: "base" }) * dirMult;
+        if (d !== 0) return d;
+        return sa.apellido.localeCompare(sb.apellido, "es", { sensitivity: "base" });
+      }
+      if (activeField === "familyRole") {
+        const d = (getFamilyRoleOrder(a.familyRole) - getFamilyRoleOrder(b.familyRole)) * dirMult;
+        if (d !== 0) return d;
+        return sa.apellido.localeCompare(sb.apellido, "es", { sensitivity: "base" });
+      }
+      if (activeField === "role") {
+        const d = (getRestructureRoleRank(a) - getRestructureRoleRank(b)) * dirMult;
+        if (d !== 0) return d;
+        return sa.apellido.localeCompare(sb.apellido, "es", { sensitivity: "base" });
+      }
+      if (activeField === "roleTag") {
+        const ta = getShortRoleTag(a) || "zzz";
+        const tb = getShortRoleTag(b) || "zzz";
+        const d = ta.localeCompare(tb, "es", { sensitivity: "base" }) * dirMult;
+        if (d !== 0) return d;
+        return sa.apellido.localeCompare(sb.apellido, "es", { sensitivity: "base" });
+      }
+      // Por defecto: Apellido -> Primer nom
+      const apDiff = sa.apellido.localeCompare(sb.apellido, "es", { sensitivity: "base" }) * dirMult;
       if (apDiff !== 0) return apDiff;
-      return sa.first.localeCompare(sb.first, "es", { sensitivity: "base" });
+      return sa.first.localeCompare(sb.first, "es", { sensitivity: "base" }) * dirMult;
     });
 
     const col = document.createElement("div");
@@ -577,16 +893,24 @@ export function renderRestructureBoard(term = "") {
     }
     col.appendChild(header);
 
-    // Sub-encabezado tabular: Apellido | Primer nom | 🏠 | 👤 | Rol
+    // Sub-encabezado tabular clicable para ordenar: Apellido | Nombre | 🏠 (Hogar) | 👤 | Rol
+    const f = state.dbSortField || "family";
+    const arrow = (colKey) => f === colKey ? (state.dbSortDir === "asc" ? " ▲" : " ▼") : "";
     const subhead = document.createElement("div");
     subhead.className = "restructure-col-subhead";
     subhead.innerHTML = `
-      <span>Apellido</span>
-      <span>Primer nom</span>
-      <span style="text-align:center;">🏠</span>
-      <span style="text-align:center;">👤</span>
-      <span style="text-align:center;">Rol</span>
+      <span data-rsort="apellido" style="cursor:pointer; user-select:none; color:${f === "apellido" ? "#1d4ed8" : "#475569"};" title="Ordenar por Apellido">Apellido${arrow("apellido")}</span>
+      <span data-rsort="shortName" style="cursor:pointer; user-select:none; color:${(f === "shortName" || f === "name" || f === "first") ? "#1d4ed8" : "#475569"};" title="Ordenar por Primer nombre">Nombre${arrow(f === "name" ? "name" : "shortName")}</span>
+      <span data-rsort="family" style="text-align:center; cursor:pointer; user-select:none; color:${f === "family" ? "#1d4ed8" : "#475569"};" title="Agrupar por Hogar / Familia">🏠</span>
+      <span data-rsort="role" style="text-align:center; cursor:pointer; user-select:none; color:${f === "role" ? "#1d4ed8" : "#475569"};" title="Ordenar por Privilegio">👤</span>
+      <span data-rsort="roleTag" style="text-align:center; cursor:pointer; user-select:none; color:${f === "roleTag" ? "#1d4ed8" : "#475569"};" title="Ordenar por Rol (PR, SM, ANC)">Rol${arrow("roleTag")}</span>
     `;
+    subhead.querySelectorAll("[data-rsort]").forEach(el => {
+      el.onclick = (e) => {
+        e.stopPropagation();
+        setRestructureSort(el.dataset.rsort);
+      };
+    });
     col.appendChild(subhead);
 
     // Filas compactas de integrantes
@@ -600,6 +924,7 @@ export function renderRestructureBoard(term = "") {
       }
     };
 
+    let prevHogarId = null;
     colMembers.forEach(m => {
       const { apellido, first } = splitNameForBoard(m);
       const isElder = (m.role || "").toUpperCase().includes("ANC");
@@ -608,6 +933,10 @@ export function renderRestructureBoard(term = "") {
 
       const row = document.createElement("div");
       row.className = `restructure-row ${isElder ? "row-elder" : ""} ${isSelected ? "row-selected" : ""}`;
+      if (activeField === "family" && prevHogarId && prevHogarId !== m.hogarId) {
+        row.style.borderTop = "2px solid #94a3b8";
+      }
+      prevHogarId = m.hogarId;
       row.draggable = true;
       row.addEventListener("dragstart", (e) => {
         e.dataTransfer?.setData("text/plain", m.id);
