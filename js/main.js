@@ -10,7 +10,7 @@ import {
   initFirestoreRealtime,
   listenCurrentMeeting,
   showToast
-} from "./state.js?v=20261205c";
+} from "./state.js?v=20261209a";
 
 import {
   bindGlobalDragListeners,
@@ -38,7 +38,7 @@ import {
   seatWholeFamilyDirectional,
   vacateCurrentSeat,
   autoSeatNextAvailable
-} from "./hall.js?v=20261205c";
+} from "./hall.js?v=20261209a";
 
 import {
   markPresentUnseated,
@@ -66,7 +66,7 @@ import {
   renderZoom,
   openQuickZoomModal,
   renderQuickZoomList
-} from "./directory.js?v=20261205c";
+} from "./directory.js?v=20261209a";
 
 import {
   renderDynamicGroupControls,
@@ -88,7 +88,7 @@ import {
   setDBSortFromSelect,
   toggleDBSortDir,
   renderDBTable
-} from "./members-db.js?v=20261205c";
+} from "./members-db.js?v=20261209a";
 
 import {
   openReportModal,
@@ -97,7 +97,7 @@ import {
   downloadCSV,
   downloadSessionJSON,
   copySessionJSON
-} from "./reports.js?v=20261205c";
+} from "./reports.js?v=20261209a";
 
 function updateMobileMetaSummary() {
   const btn = document.getElementById("mobile-meta-summary");
@@ -110,14 +110,28 @@ function updateMobileMetaSummary() {
 }
 
 function updateCounters() {
-  const main = state.members.filter(a => a.location === "main").length;
-  const sec = state.members.filter(a => a.location === "sec").length;
-  const tasks = state.members.filter(a => a.location === "booth" || a.location === "usher" || a.location === "mic").length;
+  let extraLapMain = 0;
+  let extraLapSec = 0;
+  let extraLapTasks = 0;
+
+  // Contar bebés/niños en brazos NO registrados en el directorio (los registrados ya cuentan por su propia location)
+  state.members.forEach(a => {
+    if (a.location && a.location !== "zoom" && Array.isArray(a.lapChildren)) {
+      const unregistered = a.lapChildren.filter(c => !c.memberId && c.isCountable !== false).length;
+      if (a.location === "main") extraLapMain += unregistered;
+      else if (a.location === "sec") extraLapSec += unregistered;
+      else extraLapTasks += unregistered;
+    }
+  });
+
+  const main = state.members.filter(a => a.location === "main").length + extraLapMain;
+  const sec = state.members.filter(a => a.location === "sec").length + extraLapSec;
+  const tasks = state.members.filter(a => a.location === "booth" || a.location === "usher" || a.location === "mic").length + extraLapTasks;
   const zoom = state.members.filter(a => a.location === "zoom").length;
   const palmas = state.members.filter(a => a.inPalmas).length;
   const presential = main + sec + tasks;
-  // Gran Total ÚNICOS para Sucursal (sin doble conteo si alguien estuvo en Palmas y en Salón/Zoom)
-  const grand = state.members.filter(a => !!a.location || !!a.inPalmas).length;
+  // Gran Total ÚNICOS para Sucursal (sin doble conteo + bebés en brazos no registrados)
+  const grand = state.members.filter(a => !!a.location || !!a.inPalmas).length + extraLapMain + extraLapSec + extraLapTasks;
 
   document.getElementById("stat-main").innerText = main;
   document.getElementById("stat-sec").innerText = sec;
@@ -199,7 +213,7 @@ function toggleDesignMode() {
 function startNewMeetingSession() {
   const d = document.getElementById("meeting-date-input").value;
   if (!confirm(`¿Iniciar NUEVA reunión para la fecha ${d}?\n\nSe limpiarán las sillas, Zoom y Palmas de Vino para empezar la sesión de esta fecha. Las reuniones anteriores permanecen en el Historial.`)) return;
-  state.members.forEach(a => { a.location = null; a.seatId = null; a.zoomConnId = null; a.inPalmas = false; });
+  state.members.forEach(a => { a.location = null; a.seatId = null; a.zoomConnId = null; a.inPalmas = false; a.lapChildren = []; a.lapOf = null; });
   state.zoomConnections = [];
   state.palmasSession.notas = "";
   refreshUI();

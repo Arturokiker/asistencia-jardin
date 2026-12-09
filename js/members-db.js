@@ -8,7 +8,7 @@ import {
   getGroupShortLabel,
   showToast,
   triggerRefreshUI
-} from "./state.js?v=20261205c";
+} from "./state.js?v=20261209a";
 
 export function renderDynamicGroupControls() {
   const groups = state.serviceGroups;
@@ -346,7 +346,9 @@ export function saveMemberForm() {
     location: prev?.location || null,
     seatId: prev?.seatId || null,
     zoomConnId: prev?.zoomConnId || null,
-    inPalmas: !!prev?.inPalmas
+    inPalmas: !!prev?.inPalmas,
+    lapChildren: Array.isArray(prev?.lapChildren) ? prev.lapChildren : [],
+    lapOf: prev?.lapOf || null
   };
 
   if (idx >= 0) state.members[idx] = mObj;

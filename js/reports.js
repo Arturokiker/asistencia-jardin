@@ -1,5 +1,5 @@
 // Generador de reportes para WhatsApp y exportación CSV / JSON
-import { state, isVisitor, getCurrentMeetingType, showToast } from "./state.js?v=20261205c";
+import { state, isVisitor, getCurrentMeetingType, showToast } from "./state.js?v=20261209a";
 
 export function openReportModal() {
   const d = document.getElementById("meeting-date-input").value;
@@ -16,16 +16,32 @@ export function openReportModal() {
   const allPresent = state.members.filter(a => !!a.location || !!a.inPalmas);
   const allAbsent = state.members.filter(a => !a.location && !a.inPalmas);
 
-  const totalPresential = presencialMembers.length;
+  // Niños en brazos NO registrados en directorio (suman en Presencial, Menores y Gran Total)
+  const unregisteredLapList = [];
+  state.members.forEach(parent => {
+    if (parent.location && parent.location !== "zoom" && Array.isArray(parent.lapChildren)) {
+      parent.lapChildren.forEach(c => {
+        if (!c.memberId && c.isCountable !== false) {
+          unregisteredLapList.push({
+            name: c.name || "Niño en brazos",
+            parentName: parent.shortName || parent.name,
+            location: parent.location
+          });
+        }
+      });
+    }
+  });
+
+  const totalPresential = presencialMembers.length + unregisteredLapList.length;
   const totalZoom = zoomMembers.length;
   const totalPalmas = palmasMembers.length;
-  const grandTotal = allPresent.length;
+  const grandTotal = allPresent.length + unregisteredLapList.length;
 
   const totalPubs = allPresent.filter(a => a.role !== "Menor" && !isVisitor(a)).length;
-  const totalMenores = allPresent.filter(a => a.role === "Menor").length;
+  const totalMenores = allPresent.filter(a => a.role === "Menor").length + unregisteredLapList.length;
   const totalVisitantes = allPresent.filter(a => isVisitor(a)).length;
 
-  function buildDetailedGroupSections(attendeesSubset, isGlobal) {
+  function buildDetailedGroupSections(attendeesSubset, isGlobal, extraUnregLap = []) {
     let text = "";
     let globalNum = 1;
     let pPresentTotal = 0;
@@ -95,7 +111,7 @@ export function openReportModal() {
     });
 
     const others = attendeesSubset.filter(a => isVisitor(a) || (a.role === "Menor" && (!a.group || a.group === "Menor")));
-    if (others.length > 0) {
+    if (others.length > 0 || extraUnregLap.length > 0) {
       text += `*MENORES Y VISITANTES*\n`;
       others.forEach(person => {
         const isVis = isVisitor(person);
@@ -115,13 +131,18 @@ export function openReportModal() {
         text += `- ${globalNum}. ${person.shortName || person.name}${roleTag}${locTag}\n`;
         globalNum++;
       });
+      extraUnregLap.forEach(lap => {
+        mCount++;
+        text += `- ${globalNum}. ${lap.name} (Menor • en brazos de ${lap.parentName})\n`;
+        globalNum++;
+      });
       text += `\n`;
     }
 
     return { text, totalCount: globalNum - 1, pPresentTotal, pAbsentTotal, mCount, vCount };
   }
 
-  const fullData = buildDetailedGroupSections(allPresent, true);
+  const fullData = buildDetailedGroupSections(allPresent, true, unregisteredLapList);
   let r_all = `*REPORTE DE ASISTENCIA - CONGREGACIÓN JARDÍN*\n*Fecha:* ${d}\n*Reunión:* ${t}\n*Hora:* ${time}\n\n`;
   r_all += `📊 *CONSOLIDADO GENERAL (PARA SUCURSAL)*\n`;
   r_all += `• Salón Principal (Presencial): *${totalPresential}*\n`;
@@ -148,7 +169,7 @@ export function openReportModal() {
   r_zoom += `*Total Publicadores = ${zoomData.pPresentTotal}*\n\n`;
   r_zoom += `*TOTAL ASISTENCIA VIRTUAL:* ${zoomData.totalCount}`;
 
-  const salonData = buildDetailedGroupSections(presencialMembers, false);
+  const salonData = buildDetailedGroupSections(presencialMembers, false, unregisteredLapList);
   let r_salon = `*REPORTE ASISTENCIA SALÓN (PRESENCIAL)*\n*Fecha:* ${d}\n*Reunión:* ${t}\n*Hora:* ${time}\n\n`;
   r_salon += salonData.text;
   r_salon += `*Total Menores = ${salonData.mCount}*\n`;

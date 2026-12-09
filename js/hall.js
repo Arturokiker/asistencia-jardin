@@ -8,7 +8,7 @@ import {
   formatSeatShort,
   showToast,
   triggerRefreshUI
-} from "./state.js?v=20261205c";
+} from "./state.js?v=20261209a";
 
 let dragState = null;
 let suppressNextChairClick = false;
@@ -260,6 +260,16 @@ export function placeOrSwapMemberInSeat(memberId, targetSeatId, targetSeatType) 
   movingPerson.seatId = targetSeatId;
   movingPerson.zoomConnId = null;
 
+  // Si lleva niños registrados en brazos, actualizar también su ubicación de sala
+  if (Array.isArray(movingPerson.lapChildren) && movingPerson.lapChildren.length > 0) {
+    movingPerson.lapChildren.forEach(c => {
+      if (c.memberId) {
+        const cm = state.members.find(x => x.id === c.memberId);
+        if (cm) cm.location = targetSeatType;
+      }
+    });
+  }
+
   state.placementMemberId = null;
   document.body.classList.remove("placement-active");
   document.getElementById("move-mode-banner")?.classList.add("hidden");
@@ -279,7 +289,7 @@ export function renderUnseatedTray() {
   const badgeHall = document.getElementById("badge-unseated-hall");
   if (!wrap || !chipsBox) return;
 
-  const unseated = state.members.filter(m => m.location && m.location !== "zoom" && !m.seatId);
+  const unseated = state.members.filter(m => m.location && m.location !== "zoom" && !m.seatId && !m.lapOf);
   if (cntEl) cntEl.innerText = unseated.length;
   wrap.classList.toggle("expanded", !!state.isUnseatedTrayExpanded);
   if (toggleBtn) {
@@ -491,9 +501,11 @@ function createChair(seatId, label, type, isDisabled) {
     el.style.color = c.color;
     const shortName = (occupant.shortName || occupant.name).split(" ")[0];
     const roleTag = isVisitor(occupant) ? "VIS" : occupant.role.split(",")[0];
+    const lapCount = Array.isArray(occupant.lapChildren) ? occupant.lapChildren.length : 0;
     el.innerHTML = `
       <span style="font-size: 10.5px; font-weight: 800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15; padding: 0 2px;">${shortName}</span>
       <span style="font-size: 8px; opacity: 0.92; text-transform: uppercase;">${roleTag}</span>
+      ${lapCount > 0 ? `<span style="position: absolute; bottom: -5px; left: -5px; background-color: #fbbf24; color: #020617; font-size: 8.5px; font-weight: 900; padding: 1px 4px; border-radius: 999px; box-shadow: 0 1px 3px rgba(0,0,0,0.45); border: 1px solid #fff;" title="${lapCount} niño(s) en brazos">👶${lapCount}</span>` : ""}
       ${state.isDesignModeActive ? `<span style="position: absolute; top: -4px; right: -4px; background-color: #ef4444; color: #fff; width: 16px; height: 16px; border-radius: 50%; font-size: 9.5px; font-weight: 900; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,0.4);">✕</span>` : ""}
     `;
     attachDragHandlers(el, occupant.id, seatId);
@@ -809,6 +821,7 @@ export function openSeatModal(seatId, label, type, occupant) {
     }
 
     if (occCard) occCard.style.display = "block";
+    renderLapChildrenInModal(occupant);
   } else {
     if (subtitle) subtitle.innerText = "Toca una persona o familia (los marcados sin silla salen primero)";
     if (occCard) occCard.style.display = "none";
@@ -996,10 +1009,137 @@ export function seatWholeFamilyDirectional(primaryId, hogarId, startSeatId, seat
   showToast(`Familia sentada (${assignments.length} personas)`);
 }
 
+// ==========================================
+// NIÑOS EN BRAZOS (REGISTRADOS O BEBÉ RÁPIDO)
+// ==========================================
+export function renderLapChildrenInModal(occupant) {
+  const listBox = document.getElementById("modal-occ-lap-list");
+  const selEl = document.getElementById("modal-occ-lap-select");
+  const addRegBtn = document.getElementById("modal-occ-lap-add-reg");
+  const quickInput = document.getElementById("modal-occ-lap-quick-name");
+  const addQuickBtn = document.getElementById("modal-occ-lap-add-quick");
+  if (!listBox || !occupant) return;
+
+  if (!Array.isArray(occupant.lapChildren)) occupant.lapChildren = [];
+
+  listBox.innerHTML = "";
+  if (occupant.lapChildren.length === 0) {
+    listBox.innerHTML = `<span style="font-size: 9.5px; color: #64748b;">Ningún niño en brazos en esta silla.</span>`;
+  } else {
+    occupant.lapChildren.forEach(c => {
+      const pill = document.createElement("span");
+      pill.style.cssText = "display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; background-color: rgba(251, 191, 36, 0.2); border: 1px solid #f59e0b; color: #fde68a; font-size: 10.5px; font-weight: 700;";
+      pill.innerHTML = `👶 ${c.name} <button style="background:none; border:none; color:#fca5a5; font-weight:900; cursor:pointer; font-size:11px; padding:0 2px;">✕</button>`;
+      pill.querySelector("button").onclick = () => removeLapChild(occupant.id, c.id);
+      listBox.appendChild(pill);
+    });
+  }
+
+  // Llenar selector con menores registrados disponibles (hijos de la misma familia primero)
+  if (selEl) {
+    const minors = state.members
+      .filter(m => m.id !== occupant.id && m.role === "Menor" && !m.seatId && m.lapOf !== occupant.id)
+      .sort((a, b) => {
+        const aFam = a.hogarId === occupant.hogarId ? 0 : 1;
+        const bFam = b.hogarId === occupant.hogarId ? 0 : 1;
+        if (aFam !== bFam) return aFam - bFam;
+        return (a.shortName || a.name).localeCompare(b.shortName || b.name, "es");
+      });
+    selEl.innerHTML = `<option value="">Elegir menor del directorio...</option>` +
+      minors.map(m => `<option value="${m.id}">${m.hogarId === occupant.hogarId ? "⭐ " : ""}${m.shortName || m.name} (${m.family})</option>`).join("");
+  }
+
+  if (addRegBtn) {
+    addRegBtn.onclick = () => {
+      const childId = selEl?.value;
+      if (!childId) return;
+      addLapChildRegistered(occupant.id, childId);
+    };
+  }
+
+  if (quickInput) quickInput.value = "";
+  if (addQuickBtn) {
+    addQuickBtn.onclick = () => {
+      const name = (quickInput?.value || "").trim();
+      addLapChildQuick(occupant.id, name);
+    };
+  }
+}
+
+export function addLapChildRegistered(parentId, childMemberId) {
+  const parent = state.members.find(m => m.id === parentId);
+  const child = state.members.find(m => m.id === childMemberId);
+  if (!parent || !child) return;
+
+  // Si el menor estaba en brazos de otra persona, quitarlo de allí primero
+  if (child.lapOf && child.lapOf !== parent.id) {
+    const oldParent = state.members.find(m => m.id === child.lapOf);
+    if (oldParent && Array.isArray(oldParent.lapChildren)) {
+      oldParent.lapChildren = oldParent.lapChildren.filter(c => c.memberId !== child.id);
+    }
+  }
+
+  if (!Array.isArray(parent.lapChildren)) parent.lapChildren = [];
+  if (!parent.lapChildren.some(c => c.memberId === child.id)) {
+    parent.lapChildren.push({
+      id: "LAP_" + child.id,
+      memberId: child.id,
+      name: child.shortName || child.name,
+      isCountable: true
+    });
+  }
+  child.location = parent.location || "main";
+  child.seatId = null;
+  child.zoomConnId = null;
+  child.lapOf = parent.id;
+
+  triggerRefreshUI();
+  renderLapChildrenInModal(parent);
+  showToast(`👶 ${child.shortName || child.name} en brazos de ${parent.shortName || parent.name}`);
+}
+
+export function addLapChildQuick(parentId, customName) {
+  const parent = state.members.find(m => m.id === parentId);
+  if (!parent) return;
+  if (!Array.isArray(parent.lapChildren)) parent.lapChildren = [];
+
+  const label = customName || `Niño en brazos #${parent.lapChildren.length + 1}`;
+  parent.lapChildren.push({
+    id: "LAP_" + Date.now(),
+    memberId: null,
+    name: label,
+    isCountable: true
+  });
+
+  triggerRefreshUI();
+  renderLapChildrenInModal(parent);
+  showToast(`👶 "${label}" agregado en brazos de ${parent.shortName || parent.name}`);
+}
+
+export function removeLapChild(parentId, lapId) {
+  const parent = state.members.find(m => m.id === parentId);
+  if (!parent || !Array.isArray(parent.lapChildren)) return;
+
+  const target = parent.lapChildren.find(c => c.id === lapId);
+  parent.lapChildren = parent.lapChildren.filter(c => c.id !== lapId);
+
+  if (target && target.memberId) {
+    const child = state.members.find(m => m.id === target.memberId);
+    if (child && child.lapOf === parent.id) {
+      child.lapOf = null;
+      child.location = null;
+    }
+  }
+
+  triggerRefreshUI();
+  renderLapChildrenInModal(parent);
+  showToast("Niño retirado de brazos.");
+}
+
 export function vacateCurrentSeat() {
   if (state.selectedSeatId) {
     const p = state.members.find(a => a.seatId === state.selectedSeatId);
-    if (p) { p.location = null; p.seatId = null; p.zoomConnId = null; triggerRefreshUI(); }
+    if (p && window.unseatPerson) window.unseatPerson(p.id);
     document.getElementById("modal-seat")?.classList.add("hidden");
   }
 }

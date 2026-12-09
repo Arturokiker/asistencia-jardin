@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Control de Asistencia - Congregación Jardín</title>
-  <link rel="stylesheet" href="./css/styles.css?v=20261205c">
+  <link rel="stylesheet" href="./css/styles.css?v=20261209a">
 </head>
 <body>
 
@@ -485,6 +485,23 @@
           <button id="modal-occ-btn-zoom" class="btn btn-indigo" style="padding: 7px 8px; font-size: 11px;">📹 Pasar a Zoom</button>
           <button onclick="vacateCurrentSeat()" class="btn btn-rose" style="padding: 7px 8px; font-size: 11px;">✕ Quitar de Silla</button>
         </div>
+
+        <!-- SECCIÓN: NIÑOS EN BRAZOS EN ESTA SILLA -->
+        <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e293b; display: flex; flex-direction: column; gap: 6px;">
+          <div style="font-size: 10px; font-weight: 800; color: #fbbf24;">👶 Niños en brazos (suman en la asistencia)</div>
+          <div id="modal-occ-lap-list" style="display: flex; flex-wrap: wrap; gap: 4px;"></div>
+          <div style="display: flex; gap: 4px;">
+            <select id="modal-occ-lap-select" style="flex: 1; padding: 5px 7px; font-size: 10.5px; background-color: #0f172a; border: 1px solid #334155; border-radius: 7px; color: #fff; outline: none;">
+              <option value="">Elegir menor del directorio...</option>
+            </select>
+            <button id="modal-occ-lap-add-reg" class="btn btn-amber" style="padding: 5px 8px; font-size: 10px;">+ Poner</button>
+          </div>
+          <div style="display: flex; gap: 4px;">
+            <input type="text" id="modal-occ-lap-quick-name" placeholder="O escribir nombre de bebé/niño (opcional)..." style="flex: 1; padding: 5px 7px; font-size: 10.5px; background-color: #0f172a; border: 1px solid #334155; border-radius: 7px; color: #fff; outline: none;">
+            <button id="modal-occ-lap-add-quick" class="btn btn-teal" style="padding: 5px 8px; font-size: 10px;">+ Bebé</button>
+          </div>
+        </div>
+
         <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center;">
           <button id="modal-occ-btn-unseat-only" class="btn btn-dark" style="padding: 4px 8px; font-size: 9.5px; color: #fde68a;">🪑 Dejar en Salón (sin silla)</button>
           <button onclick="disableCurrentSeatFromModal()" class="btn btn-dark" style="padding: 4px 8px; font-size: 9.5px; color: #f87171;">🚫 Anular Silla</button>
@@ -795,6 +812,6 @@
     <span id="toast-txt">Notificación</span>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261205c"></script>
+  <script type="module" src="./js/main.js?v=20261209a"></script>
 </body>
 </html>

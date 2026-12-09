@@ -7,7 +7,7 @@ import {
   formatSeatShort,
   showToast,
   triggerRefreshUI
-} from "./state.js?v=20261205c";
+} from "./state.js?v=20261209a";
 
 export function markPresentUnseated(id, loc = "main") {
   const p = state.members.find(a => a.id === id);
@@ -37,6 +37,30 @@ export function markFamilyPresent(hogarId, loc = "main") {
 export function unseatPerson(id) {
   const p = state.members.find(a => a.id === id);
   if (!p) return;
+
+  // Si tenía niños en brazos, liberarlos también
+  if (Array.isArray(p.lapChildren) && p.lapChildren.length > 0) {
+    p.lapChildren.forEach(c => {
+      if (c.memberId) {
+        const child = state.members.find(m => m.id === c.memberId);
+        if (child && child.lapOf === p.id) {
+          child.lapOf = null;
+          child.location = null;
+        }
+      }
+    });
+    p.lapChildren = [];
+  }
+
+  // Si esta persona estaba en brazos de alguien, quitarla de su lista
+  if (p.lapOf) {
+    const parent = state.members.find(m => m.id === p.lapOf);
+    if (parent && Array.isArray(parent.lapChildren)) {
+      parent.lapChildren = parent.lapChildren.filter(c => c.memberId !== p.id);
+    }
+    p.lapOf = null;
+  }
+
   p.location = null;
   p.seatId = null;
   p.zoomConnId = null;
@@ -361,14 +385,18 @@ export function setStatusFilter(st) {
 
 function createDirectoryPersonRow(a) {
   const isPlaced = !!a.location || !!a.inPalmas;
-  const isUnseatedHall = !!a.location && a.location !== "zoom" && !a.seatId;
+  const isLapChild = !!a.lapOf;
+  const isUnseatedHall = !!a.location && a.location !== "zoom" && !a.seatId && !isLapChild;
   const vis = isVisitor(a);
 
   const item = document.createElement("div");
   item.style.cssText = `padding: 8px 10px; border-radius: 10px; border: ${isUnseatedHall ? "1px solid #d97706" : (a.inPalmas ? "1px solid #059669" : "1px solid #1e293b")}; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; background-color: ${isPlaced ? "rgba(2, 6, 23, 0.72)" : "#020617"};`;
 
   let locBadge = "";
-  if (a.location === "zoom") {
+  if (isLapChild) {
+    const parent = state.members.find(m => m.id === a.lapOf);
+    locBadge += `<span style="font-size: 9px; font-weight: 800; padding: 3px 5px; border-radius: 6px; background-color: #78350f; color: #fde68a; border: 1px solid #d97706;">👶 En brazos${parent ? " (" + (parent.shortName || parent.name).split(" ")[0] + ")" : ""}</span>`;
+  } else if (a.location === "zoom") {
     locBadge += `<span style="font-size: 9px; font-weight: 800; padding: 3px 5px; border-radius: 6px; background-color: #172554; color: #60a5fa; border: 1px solid #1d4ed8;">Zoom</span>`;
   } else if (isUnseatedHall) {
     locBadge += `<button onclick="startPlacementMode('${a.id}', true)" class="btn btn-amber" style="padding: 4px 6px; font-size: 9.5px;" title="Toca para elegir su silla en el mapa">🪑 Ubicar</button>`;

@@ -1,6 +1,6 @@
 // Estado centralizado, utilidades, persistencia local y sincronización Firestore en tiempo real
-import { CONGREGATION_ID, getOrInitDb, doc, setDoc, getDoc, onSnapshot } from "./firebase-config.js?v=20261205c";
-import { defaultSeedHogares, defaultSeedMembers } from "./seed-data.js?v=20261205c";
+import { CONGREGATION_ID, getOrInitDb, doc, setDoc, getDoc, onSnapshot } from "./firebase-config.js?v=20261209a";
+import { defaultSeedHogares, defaultSeedMembers } from "./seed-data.js?v=20261209a";
 
 export const myClientId = "client_" + Date.now() + "_" + Math.random().toString(36).substring(2, 7);
 
@@ -277,6 +277,8 @@ export const Storage = {
       m.seatId = null;
       m.zoomConnId = null;
       m.inPalmas = false;
+      m.lapChildren = [];
+      m.lapOf = null;
     });
     state.zoomConnections = [];
     state.palmasSession = {
@@ -306,6 +308,8 @@ export const Storage = {
               m.seatId = a.seatId || null;
               m.zoomConnId = a.zoomConnId || null;
               m.inPalmas = !!a.inPalmas;
+              m.lapChildren = Array.isArray(a.lapChildren) ? a.lapChildren : [];
+              m.lapOf = a.lapOf || null;
             }
           });
         }
@@ -331,12 +335,14 @@ export const Storage = {
 
     const assignmentsMap = {};
     state.members.forEach(m => {
-      if (m.location || m.inPalmas) {
+      if (m.location || m.inPalmas || (m.lapChildren && m.lapChildren.length > 0) || m.lapOf) {
         assignmentsMap[m.id] = {
           location: m.location || null,
           seatId: m.seatId || null,
           zoomConnId: m.zoomConnId || null,
-          inPalmas: !!m.inPalmas
+          inPalmas: !!m.inPalmas,
+          lapChildren: Array.isArray(m.lapChildren) ? m.lapChildren : [],
+          lapOf: m.lapOf || null
         };
       }
     });
@@ -470,11 +476,15 @@ export function listenCurrentMeeting() {
           m.seatId = a.seatId || null;
           m.zoomConnId = a.zoomConnId || null;
           m.inPalmas = !!a.inPalmas;
+          m.lapChildren = Array.isArray(a.lapChildren) ? a.lapChildren : [];
+          m.lapOf = a.lapOf || null;
         } else {
           m.location = null;
           m.seatId = null;
           m.zoomConnId = null;
           m.inPalmas = false;
+          m.lapChildren = [];
+          m.lapOf = null;
         }
       });
     }
